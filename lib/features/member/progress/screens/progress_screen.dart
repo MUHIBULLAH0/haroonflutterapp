@@ -1,0 +1,377 @@
+import 'package:flutter/material.dart';
+
+class ProgressScreen extends StatelessWidget {
+  const ProgressScreen({super.key});
+
+  // Theme colors matching the app
+  static const Color backgroundColor = Color(0xFF111111);
+  static const Color cardColor = Color(0xFF1D1D1D);
+  static const Color blueColor = Color(0xFF2196F3);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 10),
+
+              // 1. Header with Back Button and Title
+              buildHeader(context),
+
+              const SizedBox(height: 20),
+
+              // 2. Top Statistics Section (Completed Workouts, Steps, Calories)
+              buildStatisticsRow(),
+
+              const SizedBox(height: 20),
+
+              // 3. Progress Chart Card
+              buildProgressChartCard(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Top header with back button and screen title
+  Widget buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: Colors.white,
+            size: 16,
+          ),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
+        const SizedBox(width: 12),
+        const Text(
+          'Progress',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Merriweather Sans',
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Top Statistics Row
+  Widget buildStatisticsRow() {
+    return SizedBox(
+      height: 135,
+      child: Row(
+        children: [
+          // Left card: Completed workouts
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.fitness_center,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    '24',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Completed\nworkouts',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // Right column: Steps and Calories
+          Expanded(
+            child: Column(
+              children: [
+                // Steps Card
+                Expanded(
+                  child: buildSmallStatCard(
+                    icon: Icons.directions_walk,
+                    value: '12.9k',
+                    label: 'Steps',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // Calories Card
+                Expanded(
+                  child: buildSmallStatCard(
+                    icon: Icons.local_fire_department,
+                    value: '789 Kcal',
+                    label: 'Calories',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Helper widget for small stat cards (Steps, Calories)
+  Widget buildSmallStatCard({
+    required IconData icon,
+    required String value,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.white, size: 22),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 8,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Bottom Progress Chart Card
+  Widget buildProgressChartCard() {
+    final List<String> days = [
+      '06\nMon',
+      '07\nTue',
+      '08\nTue',
+      '09\nTue',
+      '10\nTue',
+      '11\nTue',
+      '12\nTue',
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: blueColor.withValues(alpha: 0.3),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: Progress and 88%
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              Text(
+                'Progress',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '88%',
+                style: TextStyle(
+                  color: blueColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // Chart with Y-axis percentages on the left
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Y-axis percentage labels
+              const Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('80%', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                  SizedBox(height: 16),
+                  Text('60%', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                  SizedBox(height: 16),
+                  Text('40%', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                  SizedBox(height: 16),
+                  Text('20%', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                  SizedBox(height: 16),
+                  Text('00%', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                ],
+              ),
+
+              const SizedBox(width: 8),
+
+              // The wavy line graph
+              Expanded(
+                child: SizedBox(
+                  height: 130,
+                  child: CustomPaint(
+                    painter: SimpleWaveChartPainter(lineColor: blueColor),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // X-axis Day labels at the bottom
+          Padding(
+            padding: const EdgeInsets.only(left: 28.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: days.map((day) {
+                return Text(
+                  day,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white60,
+                    fontSize: 8,
+                    height: 1.3,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Simple and clean custom painter to draw the wavy progress curve
+class SimpleWaveChartPainter extends CustomPainter {
+  final Color lineColor;
+
+  SimpleWaveChartPainter({required this.lineColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1. Define line paint
+    final Paint linePaint = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+
+    // 2. Define gradient fill under the line
+    final Paint fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          lineColor.withValues(alpha: 0.35),
+          lineColor.withValues(alpha: 0.0),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill;
+
+    // 3. Define the wave path points matching the mockup
+    final Path path = Path();
+    path.moveTo(0, size.height * 0.85);
+
+    // First wave
+    path.quadraticBezierTo(
+      size.width * 0.12,
+      size.height * 0.35,
+      size.width * 0.22,
+      size.height * 0.80,
+    );
+
+    // Second wave
+    path.quadraticBezierTo(
+      size.width * 0.35,
+      size.height * 0.40,
+      size.width * 0.48,
+      size.height * 0.75,
+    );
+
+    // Third high wave reaching peak ~88%
+    path.quadraticBezierTo(
+      size.width * 0.65,
+      size.height * 0.05,
+      size.width * 0.82,
+      size.height * 0.10,
+    );
+
+    // Ending slope
+    path.quadraticBezierTo(
+      size.width * 0.92,
+      size.height * 0.25,
+      size.width,
+      size.height * 0.40,
+    );
+
+    // 4. Create closed path for the fill shader
+    final Path fillPath = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    // Draw the gradient fill, then the line on top
+    canvas.drawPath(fillPath, fillPaint);
+    canvas.drawPath(path, linePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

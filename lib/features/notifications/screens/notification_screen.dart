@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+
+class NotificationScreen extends StatelessWidget {
+  const NotificationScreen({super.key});
+
+  // App theme colors
+  static const Color backgroundColor = Color(0xFF111111);
+  static const Color cardColor = Color(0xFF1D1D1D);
+  static const Color blueColor = Color(0xFF2196F3);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 10),
+
+              // 1. Top Header with Back Button and Title
+              buildHeader(context),
+
+              const SizedBox(height: 20),
+
+              // 2. Notification List grouped by section
+              Expanded(
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  children: [
+                    // Section 1: Recent
+                    buildSectionTitle('Recent'),
+                    buildNotificationItem(
+                      prefix: 'Reminder!',
+                      message: "Don't forget to complete your daily workout and keep your streak alive!",
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: 'New Challenge Unlocked!',
+                      message: 'Test your skills and earn rewards today!',
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: "You're Making Progress!",
+                      message: 'Keep up the great work and reach your next milestone!',
+                      time: '03:45 AM',
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Section 2: Yesterday
+                    buildSectionTitle('Yesterday'),
+                    buildNotificationItem(
+                      prefix: 'Friendly Reminder!',
+                      message: 'Your next Challenge is waiting—keep going and have fun!',
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: 'Reminder!',
+                      message: "Don't forget to complete your daily workout and keep your streak alive!",
+                      time: '03:45 AM',
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Section 3: 28 Mar, 2025
+                    buildSectionTitle('28 Mar, 2025'),
+                    buildNotificationItem(
+                      prefix: 'Friendly Reminder!',
+                      message: 'Your next lesson is waiting—keep going and have fun!',
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: 'Reminder!',
+                      message: "Don't forget to complete your daily workout and keep your streak alive!",
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: 'Reminder!',
+                      message: "Don't forget to complete your daily workout and keep your streak alive!",
+                      time: '03:45 AM',
+                    ),
+                    buildNotificationItem(
+                      prefix: 'New Challenge Unlocked!',
+                      message: 'Test your skills and earn rewards today!',
+                      time: '03:45 AM',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Header with circular back button and title
+  Widget buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: cardColor,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.arrow_back_ios_new,
+              color: Colors.white,
+              size: 14,
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        const Text(
+          'Notification',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Merriweather Sans',
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Section Header (Recent, Yesterday, 28 Mar, 2025)
+  Widget buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white60,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  // Single Notification Item
+  Widget buildNotificationItem({
+    required String prefix,
+    required String message,
+    required String time,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Circular leading avatar/placeholder
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: cardColor,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.05),
+                width: 1,
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // Message and Timestamp
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Highlighted blue prefix + white text
+                RichText(
+                  text: TextSpan(
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.4,
+                      fontFamily: 'Merriweather Sans',
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '$prefix ',
+                        style: const TextStyle(
+                          color: blueColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      TextSpan(
+                        text: message,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                // Timestamp
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    time,
+                    style: const TextStyle(
+                      color: Colors.white38,
+                      fontSize: 8,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
