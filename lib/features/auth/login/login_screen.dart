@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gym_app/core/services/firebase_auth_service.dart';
 import 'package:gym_app/features/auth/signupScreen/signup_screen.dart';
 import 'package:gym_app/features/member/homescreen.dart';
 
@@ -10,10 +11,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final FirebaseAuthService _authService = FirebaseAuthService();
   bool hidePassword = true;
+  bool isLoading = false;
 
   final TextEditingController emailController = TextEditingController();
-
   final TextEditingController passwordController = TextEditingController();
 
   @override
@@ -208,26 +210,67 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => HomeScreen()),
-                    );
-                  },
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final email = emailController.text.trim();
+                          final password = passwordController.text;
+                          if (email.isEmpty || password.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please enter email and password'),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setState(() => isLoading = true);
+                          try {
+                            await _authService.signInWithEmailPassword(
+                              email,
+                              password,
+                            );
+                            if (context.mounted) {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const HomeScreen(),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Login failed: $e')),
+                              );
+                            }
+                          } finally {
+                            if (mounted) setState(() => isLoading = false);
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2196F3),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Login',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'Login',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
 
@@ -240,9 +283,33 @@ class _LoginScreenState extends State<LoginScreen> {
               socialButton(
                 text: 'Continue with Google',
                 imagePath: 'assets/images/socialmedia/google.png',
-                onPressed: () {
-                  // Google authentication will be added later.
-                },
+                onPressed: isLoading
+                    ? () {}
+                    : () async {
+                        setState(() => isLoading = true);
+                        try {
+                          final userCred =
+                              await _authService.signInWithGoogle();
+                          if (userCred != null && context.mounted) {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const HomeScreen(),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Google Sign-In failed: $e'),
+                              ),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => isLoading = false);
+                        }
+                      },
               ),
 
               const SizedBox(height: 15),
@@ -250,9 +317,33 @@ class _LoginScreenState extends State<LoginScreen> {
               socialButton(
                 text: 'Continue with Apple',
                 imagePath: 'assets/images/socialmedia/apple.png',
-                onPressed: () {
-                  // Apple authentication will be added later.
-                },
+                onPressed: isLoading
+                    ? () {}
+                    : () async {
+                        setState(() => isLoading = true);
+                        try {
+                          final userCred =
+                              await _authService.signInWithApple();
+                          if (userCred != null && context.mounted) {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const HomeScreen(),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Apple Sign-In failed: $e'),
+                              ),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => isLoading = false);
+                        }
+                      },
               ),
 
               const SizedBox(height: 30),

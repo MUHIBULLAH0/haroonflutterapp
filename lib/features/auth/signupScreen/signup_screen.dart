@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import 'package:gym_app/core/services/firebase_auth_service.dart';
+import 'package:gym_app/features/member/homescreen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -9,8 +11,10 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  final FirebaseAuthService _authService = FirebaseAuthService();
   bool hidePassword = true;
   bool hideConfirmPassword = true;
+  bool isLoading = false;
 
   final Color blue = const Color(0xFF2196F3);
   final Color fieldColor = const Color(0xFF1D1D1D);
@@ -135,15 +139,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Widget socialButton(
     String text,
-    String imagePath,
-  ) {
+    String imagePath, {
+    required VoidCallback onPressed,
+  }) {
     return SizedBox(
       height: 40,
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: () {
-          // Social authentication will be added later.
-        },
+        onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: Colors.black,
@@ -299,21 +302,64 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 height: 43,
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    if (passwordController.text !=
-                        confirmPasswordController.text) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Passwords do not match!',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final username = usernameController.text.trim();
+                          final email = emailController.text.trim();
+                          final password = passwordController.text;
+                          final confirmPassword =
+                              confirmPasswordController.text;
 
-                    // Signup functionality will be added later.
-                  },
+                          if (email.isEmpty || password.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please enter email and password',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          if (password != confirmPassword) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Passwords do not match!',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setState(() => isLoading = true);
+                          try {
+                            await _authService.signUpWithEmailPassword(
+                              email,
+                              password,
+                              displayName: username,
+                            );
+                            if (context.mounted) {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const HomeScreen(),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Signup failed: $e'),
+                                ),
+                              );
+                            }
+                          } finally {
+                            if (mounted) setState(() => isLoading = false);
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: blue,
                     foregroundColor: Colors.white,
@@ -322,13 +368,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
-                  child: const Text(
-                    'SignUp',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'SignUp',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
 
@@ -375,6 +430,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
               socialButton(
                 'Continue with Google',
                 'assets/images/socialmedia/google.png',
+                onPressed: () async {
+                  setState(() => isLoading = true);
+                  try {
+                    final userCred = await _authService.signInWithGoogle();
+                    if (userCred != null && context.mounted) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HomeScreen(),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Google Sign-In failed: $e')),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => isLoading = false);
+                  }
+                },
               ),
 
               const SizedBox(height: 10),
@@ -383,6 +460,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
               socialButton(
                 'Continue with Apple',
                 'assets/images/socialmedia/apple.png',
+                onPressed: () async {
+                  setState(() => isLoading = true);
+                  try {
+                    final userCred = await _authService.signInWithApple();
+                    if (userCred != null && context.mounted) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HomeScreen(),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Apple Sign-In failed: $e')),
+                      );
+                    }
+                  } finally {
+                    if (mounted) setState(() => isLoading = false);
+                  }
+                },
               ),
 
               const SizedBox(height: 15),

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "519361953124",
+    "project_id": "puremove-gym-app-9b41a",
+    "storage_bucket": "puremove-gym-app-9b41a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:519361953124:android:3822d7f46af8f965c2ce71",
+        "android_client_info": {
+          "package_name": "com.example.gym_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuD-Fq0Dhtk7NcJwaQOz73DazgidgVFBA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
