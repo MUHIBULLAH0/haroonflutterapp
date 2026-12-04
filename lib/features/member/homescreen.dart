@@ -20,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color blueColor = Color(0xFF2196F3);
 
   int _selectedDayIndex = 2;
+  int _selectedStatIndex = -1;
 
   @override
   Widget build(BuildContext context) {
@@ -269,33 +270,43 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           // Completed Workouts
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.fitness_center, color: Colors.white, size: 30),
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedStatIndex = 0;
+                });
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(25),
+                  border: _selectedStatIndex == 0
+                      ? Border.all(color: blueColor, width: 2)
+                      : null,
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.fitness_center, color: Colors.white, size: 30),
 
-                  SizedBox(height: 8),
+                    SizedBox(height: 8),
 
-                  Text(
-                    "24",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
+                    Text(
+                      "24",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
 
-                  Text(
-                    "Completed\nWorkouts",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70, fontSize: 9),
-                  ),
-                ],
+                    Text(
+                      "Completed\nWorkouts",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70, fontSize: 9),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -311,6 +322,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.directions_walk,
                     value: "12.9k",
                     label: "Steps",
+                    showBorder: _selectedStatIndex == 1,
+                    onTap: () {
+                      setState(() {
+                        _selectedStatIndex = 1;
+                      });
+                    },
                   ),
                 ),
 
@@ -321,6 +338,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.local_fire_department,
                     value: "789 Kcal",
                     label: "Calories",
+                    showBorder: _selectedStatIndex == 2,
+                    onTap: () {
+                      setState(() {
+                        _selectedStatIndex = 2;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -337,41 +360,45 @@ class _HomeScreenState extends State<HomeScreen> {
     required String value,
     required String label,
     bool showBorder = false,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: showBorder ? Border.all(color: blueColor, width: 2) : null,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: Colors.white, size: 24),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: showBorder ? Border.all(color: blueColor, width: 2) : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: 24),
 
-          const SizedBox(width: 8),
+            const SizedBox(width: 8),
 
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
 
-              Text(
-                label,
-                style: const TextStyle(color: Colors.white70, fontSize: 8),
-              ),
-            ],
-          ),
-        ],
+                Text(
+                  label,
+                  style: const TextStyle(color: Colors.white70, fontSize: 8),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

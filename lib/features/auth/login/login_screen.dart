@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:gym_app/core/constants/app_colors.dart';
 import 'package:gym_app/core/services/firebase_auth_service.dart';
+import 'package:gym_app/core/services/user_profile_service.dart';
 import 'package:gym_app/features/auth/forgot_password/forgot_password_screen.dart';
 import 'package:gym_app/features/auth/signupScreen/signup_screen.dart';
 import 'package:gym_app/features/auth/widgets/auth_widgets.dart';
 import 'package:gym_app/features/member/homescreen.dart';
+import 'package:gym_app/features/profile/screens/profile_setup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -42,9 +44,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await _authService.signInWithEmailPassword(email, password);
       if (mounted) {
+        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
+            ? const HomeScreen()
+            : const ProfileSetupScreen();
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          MaterialPageRoute(builder: (context) => nextScreen),
         );
       }
     } catch (e) {
@@ -63,9 +68,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final userCred = await _authService.signInWithGoogle();
       if (userCred != null && mounted) {
+        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
+            ? const HomeScreen()
+            : const ProfileSetupScreen();
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          MaterialPageRoute(builder: (context) => nextScreen),
         );
       }
     } catch (e) {
@@ -84,9 +92,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final userCred = await _authService.signInWithApple();
       if (userCred != null && mounted) {
+        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
+            ? const HomeScreen()
+            : const ProfileSetupScreen();
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          MaterialPageRoute(builder: (context) => nextScreen),
         );
       }
     } catch (e) {

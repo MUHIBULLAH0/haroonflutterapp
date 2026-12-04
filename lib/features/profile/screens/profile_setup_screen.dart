@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/user_profile_service.dart';
 import '../../member/homescreen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
@@ -26,9 +27,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final TextEditingController heightController = TextEditingController();
 
   final List<Map<String, String?>> _goals = const [
-    {'title': 'Lose Weight', 'image': null},
+    {'title': 'Lose Weight', 'image': 'assets/images/avatars/goal_lose_weight.jpg'},
     {'title': 'Gain Weight', 'image': 'assets/images/avatars/goal_gain_weight.jpg'},
-    {'title': 'Build Muscle', 'image': null},
+    {'title': 'Build Muscle', 'image': 'assets/images/avatars/goal_build_muscle.jpg'},
   ];
 
   final List<String> _activities = const [
@@ -77,6 +78,16 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (currentStep < 2) {
       setState(() => currentStep++);
     } else {
+      UserProfileService.instance.saveProfileSetup(
+        gender: gender!,
+        age: int.parse(ageController.text.trim()),
+        weight: double.parse(weightController.text.trim()),
+        weightUnit: weightUnit,
+        height: double.parse(heightController.text.trim()),
+        heightUnit: heightUnit,
+        goal: selectedGoal!,
+        activityLevel: activityLevel!,
+      );
       _showMessage('Profile setup completed!');
       Navigator.pushAndRemoveUntil(
         context,

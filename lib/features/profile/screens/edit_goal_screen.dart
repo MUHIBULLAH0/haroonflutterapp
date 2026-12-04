@@ -19,7 +19,7 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
   final List<Map<String, String?>> _goals = const [
     {
       'title': 'Lose Weight',
-      'image': null,
+      'image': 'assets/images/avatars/goal_lose_weight.jpg',
     },
     {
       'title': 'Gain Weight',
@@ -27,7 +27,7 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
     },
     {
       'title': 'Build Muscle',
-      'image': null,
+      'image': 'assets/images/avatars/goal_build_muscle.jpg',
     },
   ];
 

@@ -183,7 +183,7 @@ class NotificationScreen extends StatelessWidget {
                 RichText(
                   text: TextSpan(
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       height: 1.4,
                       fontFamily: 'Merriweather Sans',
                     ),
@@ -192,6 +192,7 @@ class NotificationScreen extends StatelessWidget {
                         text: '$prefix ',
                         style: const TextStyle(
                           color: blueColor,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

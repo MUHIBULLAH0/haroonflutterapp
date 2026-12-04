@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/firebase_auth_service.dart';
+import '../../../core/services/email_otp_service.dart';
 import 'otp_verification_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -18,7 +18,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final FirebaseAuthService _authService = FirebaseAuthService();
   final TextEditingController _emailController = TextEditingController();
   bool _isLoading = false;
 
@@ -39,22 +38,36 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     setState(() => _isLoading = true);
     try {
-      await _authService.sendPasswordResetEmail(email);
-    } catch (_) {
-      // Proceed to OTP UI step cleanly even if email provider isn't registered yet
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => OtpVerificationScreen(
-              email: email,
-              otpLength: widget.otpLength,
-            ),
+      final result = await EmailOtpService.instance.sendOtp(
+        email: email,
+        length: widget.otpLength,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.sentViaEmail
+                ? 'OTP code sent to $email'
+                : 'Demo mode (EmailJS not set): Your OTP is ${result.previewCode}',
           ),
-        );
-      }
+        ),
+      );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => OtpVerificationScreen(
+            email: email,
+            otpLength: widget.otpLength,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not send OTP: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

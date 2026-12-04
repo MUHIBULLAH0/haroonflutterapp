@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/email_otp_service.dart';
 import 'new_password_screen.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
@@ -75,12 +76,48 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       return;
     }
 
+    final isValid = EmailOtpService.instance.verifyOtp(
+      email: widget.email,
+      code: code,
+    );
+    if (!isValid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid or expired OTP code')),
+      );
+      return;
+    }
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
         builder: (context) => NewPasswordScreen(email: widget.email),
       ),
     );
+  }
+
+  Future<void> _onResendOtp() async {
+    _startTimer();
+    try {
+      final result = await EmailOtpService.instance.sendOtp(
+        email: widget.email,
+        length: widget.otpLength,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.sentViaEmail
+                ? 'Verification code sent to ${widget.email}'
+                : 'Demo mode (EmailJS not set): Your OTP is ${result.previewCode}',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not resend OTP: $e')),
+      );
+    }
   }
 
   @override
@@ -217,14 +254,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
               // Send Again Link
               GestureDetector(
-                onTap: () {
-                  _startTimer();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Verification code sent to ${widget.email}'),
-                    ),
-                  );
-                },
+                onTap: _onResendOtp,
                 child: const Text(
                   'Send again',
                   style: TextStyle(

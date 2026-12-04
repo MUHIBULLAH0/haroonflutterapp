@@ -61,9 +61,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final imageHeight = constraints.maxHeight * 0.56 > 451
+            final maxImageWidth = constraints.maxWidth - 32;
+            final rawHeight = constraints.maxHeight * 0.56 > 451
                 ? 451.0
                 : constraints.maxHeight * 0.56;
+            const imageAspectRatio = 1372 / 1804;
+            final imageWidth = (rawHeight * imageAspectRatio) > maxImageWidth
+                ? maxImageWidth
+                : rawHeight * imageAspectRatio;
+            final imageHeight = imageWidth / imageAspectRatio;
 
             return Column(
               children: [
@@ -86,10 +92,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           children: [
                             Center(
                               child: SizedBox(
+                                width: imageWidth,
                                 height: imageHeight,
                                 child: Image.asset(
                                   page['image']!,
-                                  fit: BoxFit.contain,
+                                  fit: BoxFit.fill,
                                 ),
                               ),
                             ),

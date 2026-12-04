@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-class ProgressScreen extends StatelessWidget {
+class ProgressScreen extends StatefulWidget {
   final String title;
 
   const ProgressScreen({
@@ -8,10 +8,17 @@ class ProgressScreen extends StatelessWidget {
     this.title = 'Progress',
   });
 
+  @override
+  State<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends State<ProgressScreen> {
   // Theme colors matching the app
   static const Color backgroundColor = Color(0xFF111111);
   static const Color cardColor = Color(0xFF1D1D1D);
   static const Color blueColor = Color(0xFF2196F3);
+
+  int _selectedStatIndex = -1;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +79,7 @@ class ProgressScreen extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          title,
+          widget.title,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -92,40 +99,50 @@ class ProgressScreen extends StatelessWidget {
         children: [
           // Left card: Completed workouts
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.fitness_center,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    '24',
-                    style: TextStyle(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedStatIndex = 0;
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(22),
+                  border: _selectedStatIndex == 0
+                      ? Border.all(color: blueColor, width: 2)
+                      : null,
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.fitness_center,
                       color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      size: 28,
                     ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Completed\nworkouts',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                      height: 1.3,
+                    SizedBox(height: 8),
+                    Text(
+                      '24',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                ],
+                    SizedBox(height: 4),
+                    Text(
+                      'Completed\nworkouts',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -142,6 +159,12 @@ class ProgressScreen extends StatelessWidget {
                     icon: Icons.directions_walk,
                     value: '12.9k',
                     label: 'Steps',
+                    showBorder: _selectedStatIndex == 1,
+                    onTap: () {
+                      setState(() {
+                        _selectedStatIndex = 1;
+                      });
+                    },
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -151,6 +174,12 @@ class ProgressScreen extends StatelessWidget {
                     icon: Icons.local_fire_department,
                     value: '789 Kcal',
                     label: 'Calories',
+                    showBorder: _selectedStatIndex == 2,
+                    onTap: () {
+                      setState(() {
+                        _selectedStatIndex = 2;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -166,39 +195,45 @@ class ProgressScreen extends StatelessWidget {
     required IconData icon,
     required String value,
     required String label,
+    bool showBorder = false,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: Colors.white, size: 22),
-          const SizedBox(width: 10),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(18),
+          border: showBorder ? Border.all(color: blueColor, width: 2) : null,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 8,
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 8,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
