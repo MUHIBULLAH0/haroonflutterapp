@@ -16,21 +16,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<Map<String, String>> onboardingData = [
     {
       'image': 'assets/images/onboarding/onboard1.png',
-      'title': 'Welcome to PureMove Fitness App',
+      'title': 'Welcome to PureMove\nFitness app',
       'description':
           'Discover a personalized path to a healthier, stronger you — anytime, anywhere.',
     },
     {
       'image': 'assets/images/onboarding/onboard2.png',
-      'title': 'Build Your Fitness Routine',
+      'title': 'Set Your Fitness Goals',
       'description':
-          'Explore workouts designed to match your goals and fitness level.',
+          "Choose what you want to achieve — whether it's weight loss, muscle gain, or building endurance.",
     },
     {
       'image': 'assets/images/onboarding/onboard3.png',
-      'title': 'Achieve Your Goals',
+      'title': 'Connect for Smarter\nTracking',
       'description':
-          'Track your progress, stay motivated, and become a stronger version of yourself.',
+          'Sync with your health data to get tailored workouts and progress insights.',
     },
   ];
 
@@ -57,13 +57,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF111111),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final imageHeight = constraints.maxHeight * 0.52 > 460
-                ? 460.0
-                : constraints.maxHeight * 0.52;
+            final imageHeight = constraints.maxHeight * 0.56 > 451
+                ? 451.0
+                : constraints.maxHeight * 0.56;
 
             return Column(
               children: [
@@ -79,55 +79,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     itemBuilder: (context, index) {
                       final page = onboardingData[index];
 
-                      return Column(
-                        children: [
-                          Image.asset(
-                            page['image']!,
-                            width: 343,
-                            height: imageHeight,
-                            fit: BoxFit.cover,
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: 313,
-                            height: 80,
-                            child: Text(
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Center(
+                              child: SizedBox(
+                                height: imageHeight,
+                                child: Image.asset(
+                                  page['image']!,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
                               page['title']!,
-                              textAlign: TextAlign.center,
+                              textAlign: TextAlign.left,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 23,
+                                fontWeight: FontWeight.bold,
                                 fontFamily: 'Merriweather Sans',
+                                height: 1.25,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 20),
-                          SizedBox(
-                            width: 313,
-                            height: 60,
-                            child: Text(
+                            const SizedBox(height: 10),
+                            Text(
                               page['description']!,
-                              textAlign: TextAlign.center,
+                              textAlign: TextAlign.left,
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFB5B5B5),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.normal,
                                 fontFamily: 'Merriweather Sans',
+                                height: 1.45,
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -138,27 +136,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           return AnimatedContainer(
                             duration: const Duration(milliseconds: 250),
                             margin: const EdgeInsets.only(right: 6),
-                            width: isActive ? 36 : 8,
-                            height: 8,
+                            width: isActive ? 28 : 6,
+                            height: 6,
                             decoration: BoxDecoration(
                               color: isActive
-                                  ? const Color(0xff1E88E5)
-                                  : Colors.grey[700],
+                                  ? const Color(0xFF2196F3)
+                                  : const Color(0xFF555555),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           );
                         }),
                       ),
 
-                      TextButton(
+                      ElevatedButton(
                         onPressed: nextPage,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 26,
+                            vertical: 13,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                         child: Text(
                           currentPage == onboardingData.length - 1
                               ? 'Get Started'
                               : 'Next',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/app_bottom_nav.dart';
+import '../models/workout_model.dart';
 import 'workout_overview_screen.dart';
 
 class AllWorkoutsScreen extends StatefulWidget {
-  const AllWorkoutsScreen({super.key});
+  final bool showBottomNav;
+
+  const AllWorkoutsScreen({
+    super.key,
+    this.showBottomNav = false,
+  });
 
   @override
   State<AllWorkoutsScreen> createState() => _AllWorkoutsScreenState();
@@ -45,32 +52,46 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
       'image': 'assets/images/workouts/fire_up_fat_loss.png',
     },
     {
-      'title': 'Morning Flow',
-      'exercises': '10 Exercise',
-      'duration': '30 Mints',
-      'category': 'Yoga',
-      'image': 'assets/images/workouts/yoga.png',
-    },
-    {
-      'title': 'Power Yoga',
+      'title': 'Flow & Flex',
       'exercises': '12 Exercise',
-      'duration': '40 Mints',
-      'category': 'Yoga',
-      'image': 'assets/images/workouts/power_yoga.png',
-    },
-    {
-      'title': 'Full Body Strength',
-      'exercises': '10 Exercise',
       'duration': '45 Mints',
-      'category': 'Strength',
-      'image': 'assets/images/workouts/full_body_strength.png',
+      'category': 'Yoga',
+      'image': 'assets/images/workouts/yoga_flow_and_flex.png',
     },
     {
-      'title': 'Muscle Builder',
+      'title': 'Zen Stretch',
       'exercises': '12 Exercise',
-      'duration': '50 Mints',
+      'duration': '58 Mints',
+      'category': 'Yoga',
+      'image': 'assets/images/workouts/yoga_zen_stretch.png',
+    },
+    {
+      'title': 'Yoga Fusion',
+      'exercises': '12 Exercise',
+      'duration': '58 Mints',
+      'category': 'Yoga',
+      'image': 'assets/images/workouts/yoga_fusion.png',
+    },
+    {
+      'title': 'Lower Body Workout',
+      'exercises': '12 Exercise',
+      'duration': '34 Mints',
       'category': 'Strength',
-      'image': 'assets/images/workouts/muscle_builder.png',
+      'image': 'assets/images/workouts/strength_squat.png',
+    },
+    {
+      'title': 'Blaze Burn',
+      'exercises': '12 Exercise',
+      'duration': '58 Mints',
+      'category': 'Strength',
+      'image': 'assets/images/workouts/strength_cable.png',
+    },
+    {
+      'title': 'Fire Up Fat Loss',
+      'exercises': '12 Exercise',
+      'duration': '58 Mints',
+      'category': 'Strength',
+      'image': 'assets/images/workouts/strength_crossover.png',
     },
   ];
 
@@ -124,6 +145,7 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
                             title: item['title']!,
                             exercises: item['exercises']!,
                             duration: item['duration']!,
+                            category: item['category']!,
                             imagePath: item['image']!,
                           );
                         },
@@ -136,43 +158,46 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
           ),
         ),
       ),
+      bottomNavigationBar:
+          widget.showBottomNav ? const AppBottomNav(currentIndex: 1) : null,
     );
   }
 
   // ==========================================
-  // HEADER (Matches Figma dark square button + title)
+  // HEADER (Matches Figma Workout tab or All Workouts)
   // ==========================================
 
   Widget buildHeader(BuildContext context) {
     return Row(
       children: [
-        GestureDetector(
-          onTap: () {
-            Navigator.pop(context);
-          },
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.chevron_left,
-              color: Colors.white,
-              size: 22,
+        if (!widget.showBottomNav) ...[
+          GestureDetector(
+            onTap: () {
+              Navigator.pop(context);
+            },
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: cardColor,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.chevron_left,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
-        ),
+          const SizedBox(width: 14),
+        ],
 
-        const SizedBox(width: 14),
-
-        const Text(
-          'All Workouts',
-          style: TextStyle(
+        Text(
+          widget.showBottomNav ? 'Workout' : 'All Workouts',
+          style: const TextStyle(
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.bold,
             fontFamily: 'Merriweather Sans',
           ),
@@ -235,14 +260,32 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
     required String title,
     required String exercises,
     required String duration,
+    required String category,
     required String imagePath,
   }) {
+    final bool isStrength = category == 'Strength';
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => const WorkoutOverviewScreen(),
+            builder: (context) => isStrength
+                ? WorkoutOverviewScreen(
+                    title: WorkoutSessionData.strengthTitle,
+                    description: WorkoutSessionData.strengthDescription,
+                    bannerImage: imagePath,
+                    duration: duration,
+                    exerciseCount: exercises,
+                    sectionTitle: 'Workout',
+                    exercises: WorkoutSessionData.getStrengthExercises(),
+                  )
+                : WorkoutOverviewScreen(
+                    title: title,
+                    bannerImage: imagePath,
+                    duration: duration,
+                    exerciseCount: exercises,
+                  ),
           ),
         );
       },

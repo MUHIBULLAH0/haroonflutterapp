@@ -1,16 +1,22 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../progress/screens/progress_screen.dart';
+import '../../../community/screens/community_screen.dart';
 import '../models/workout_model.dart';
 import '../widgets/exercise_timer_widget.dart';
 import '../widgets/workout_completion_dialog.dart';
 
 class ExerciseSessionScreen extends StatefulWidget {
   final int initialExerciseIndex;
+  final List<WorkoutExercise>? exercises;
+  final String? headerTitle;
+  final String? completionTitle;
 
   const ExerciseSessionScreen({
     super.key,
     this.initialExerciseIndex = 0,
+    this.exercises,
+    this.headerTitle,
+    this.completionTitle,
   });
 
   @override
@@ -29,7 +35,7 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   @override
   void initState() {
     super.initState();
-    exercises = WorkoutSessionData.getExercises();
+    exercises = widget.exercises ?? WorkoutSessionData.getExercises();
     currentIndex = widget.initialExerciseIndex.clamp(0, exercises.length - 1);
     totalSeconds = exercises[currentIndex].totalDurationSeconds;
     _startTimer();
@@ -78,7 +84,11 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
         totalSeconds = exercises[currentIndex].totalDurationSeconds;
       });
     } else {
-      // Reached the end (e.g. 12/12)
+      // Reached the end of the workout session
+      timer?.cancel();
+      setState(() {
+        isRunning = false;
+      });
       _onWorkoutFinished();
     }
   }
@@ -86,14 +96,20 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   void _onWorkoutFinished() {
     WorkoutCompletionDialog.show(
       context,
+      title: widget.completionTitle ??
+          "Congratulation You've completing your workout!",
       onBackToWorkout: () {
         Navigator.pop(context); // close dialog
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context); // return to workout overview
+        }
       },
       onSeeLeaderboard: () {
         Navigator.pop(context); // close dialog
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (context) => const ProgressScreen()),
+          MaterialPageRoute(builder: (context) => const CommunityScreen()),
+          (route) => route.isFirst,
         );
       },
     );
@@ -108,9 +124,6 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   @override
   Widget build(BuildContext context) {
     final currentExercise = exercises[currentIndex];
-    final stepText =
-        '${(currentIndex + 1).toString().padLeft(2, '0')}/${exercises.length.toString().padLeft(2, '0')}';
-
     final hasBottomCard = currentExercise.bottomCardColor != null;
 
     return Scaffold(
@@ -137,63 +150,33 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
             ),
           ),
 
-          // 2. Top Header Navigation (Back button + Step Counter)
+          // 2. Top-left circular Back Button + Step Counter / Day Title
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             left: 16,
-            right: 16,
             child: Row(
               children: [
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: CircleAvatar(
                     radius: 17,
-                    backgroundColor: Colors.black.withValues(alpha: 0.35),
+                    backgroundColor: Colors.black.withValues(alpha: 0.25),
                     child: const Icon(
                       Icons.arrow_back_ios_new,
                       color: Colors.white,
-                      size: 13,
+                      size: 14,
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  stepText,
+                  widget.headerTitle ??
+                      '${currentExercise.stepNumber.toString().padLeft(2, '0')}/${currentExercise.totalSteps.toString().padLeft(2, '0')}',
                   style: const TextStyle(
                     color: Colors.black,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const Spacer(),
-                // Optional completion trigger button for easy testing
-                GestureDetector(
-                  onTap: _onWorkoutFinished,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check, color: Colors.white, size: 14),
-                        SizedBox(width: 4),
-                        Text(
-                          'Finish',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                    fontFamily: 'Merriweather Sans',
                   ),
                 ),
               ],
@@ -202,20 +185,20 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
 
           // 3. Side Navigation Buttons (< and >)
           Positioned(
-            left: 12,
+            left: 14,
             top: 0,
-            bottom: 100,
+            bottom: 80,
             child: Center(
               child: GestureDetector(
                 onTap: currentIndex > 0 ? _previousExercise : null,
                 child: CircleAvatar(
-                  radius: 18,
+                  radius: 19,
                   backgroundColor: currentIndex > 0
-                      ? Colors.black.withValues(alpha: 0.3)
-                      : Colors.black.withValues(alpha: 0.1),
+                      ? Colors.black.withValues(alpha: 0.25)
+                      : Colors.black.withValues(alpha: 0.12),
                   child: Icon(
                     Icons.chevron_left,
-                    color: currentIndex > 0 ? Colors.white : Colors.white38,
+                    color: currentIndex > 0 ? Colors.white : Colors.white54,
                     size: 24,
                   ),
                 ),
@@ -224,15 +207,15 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
           ),
 
           Positioned(
-            right: 12,
+            right: 14,
             top: 0,
-            bottom: 100,
+            bottom: 80,
             child: Center(
               child: GestureDetector(
                 onTap: _nextExercise,
                 child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.black.withValues(alpha: 0.3),
+                  radius: 19,
+                  backgroundColor: Colors.black.withValues(alpha: 0.25),
                   child: const Icon(
                     Icons.chevron_right,
                     color: Colors.white,
@@ -275,7 +258,7 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: currentExercise.textColor,
-                            fontSize: 18,
+                            fontSize: 20,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Merriweather Sans',
                           ),
@@ -286,7 +269,7 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: currentExercise.subtitleColor,
-                            fontSize: 10,
+                            fontSize: 11,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -303,20 +286,9 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
                     width: double.infinity,
                     padding: EdgeInsets.fromLTRB(
                       20,
-                      24,
+                      16,
                       20,
-                      MediaQuery.of(context).padding.bottom + 16,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.3),
-                          Colors.black.withValues(alpha: 0.6),
-                        ],
-                      ),
+                      MediaQuery.of(context).padding.bottom + 18,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -324,9 +296,9 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
                         Text(
                           currentExercise.title,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 18,
+                          style: TextStyle(
+                            color: currentExercise.textColor,
+                            fontSize: 20,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Merriweather Sans',
                           ),
@@ -335,13 +307,13 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
                         Text(
                           currentExercise.description,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xFF333333),
+                          style: TextStyle(
+                            color: currentExercise.subtitleColor,
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         ExerciseTimerWidget(
                           currentSeconds: elapsedSeconds,
                           totalSeconds: totalSeconds,

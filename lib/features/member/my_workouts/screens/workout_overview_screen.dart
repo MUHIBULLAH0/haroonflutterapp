@@ -5,11 +5,28 @@ import '../widgets/workout_item_card.dart';
 import 'exercise_session_screen.dart';
 
 class WorkoutOverviewScreen extends StatelessWidget {
-  const WorkoutOverviewScreen({super.key});
+  final String title;
+  final String description;
+  final String bannerImage;
+  final String duration;
+  final String exerciseCount;
+  final String sectionTitle;
+  final List<WorkoutExercise>? exercises;
+
+  const WorkoutOverviewScreen({
+    super.key,
+    this.title = WorkoutSessionData.sessionTitle,
+    this.description = WorkoutSessionData.sessionDescription,
+    this.bannerImage = WorkoutSessionData.bannerImage,
+    this.duration = WorkoutSessionData.sessionDuration,
+    this.exerciseCount = WorkoutSessionData.sessionExerciseCount,
+    this.sectionTitle = 'Workouts',
+    this.exercises,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final exercises = WorkoutSessionData.getExercises();
+    final exerciseList = exercises ?? WorkoutSessionData.getExercises();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -24,7 +41,7 @@ class WorkoutOverviewScreen extends StatelessWidget {
                   width: double.infinity,
                   height: 220,
                   child: Image.asset(
-                    WorkoutSessionData.bannerImage,
+                    bannerImage,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
@@ -40,7 +57,7 @@ class WorkoutOverviewScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Subtle gradient overlay
+                // Subtle bottom blend into dark background
                 Positioned.fill(
                   child: Container(
                     decoration: BoxDecoration(
@@ -48,11 +65,11 @@ class WorkoutOverviewScreen extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.black.withValues(alpha: 0.4),
                           Colors.transparent,
-                          AppColors.background.withValues(alpha: 0.8),
+                          Colors.transparent,
+                          AppColors.background.withValues(alpha: 0.9),
                         ],
-                        stops: const [0.0, 0.6, 1.0],
+                        stops: const [0.0, 0.72, 1.0],
                       ),
                     ),
                   ),
@@ -64,7 +81,7 @@ class WorkoutOverviewScreen extends StatelessWidget {
                   left: 16,
                   child: CircleAvatar(
                     radius: 16,
-                    backgroundColor: Colors.black.withValues(alpha: 0.35),
+                    backgroundColor: Colors.white.withValues(alpha: 0.25),
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       icon: const Icon(
@@ -90,9 +107,9 @@ class WorkoutOverviewScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Workout Session Title
-                    const Text(
-                      WorkoutSessionData.sessionTitle,
-                      style: TextStyle(
+                    Text(
+                      title,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontFamily: 'Merriweather Sans',
                         fontSize: 18,
@@ -103,9 +120,9 @@ class WorkoutOverviewScreen extends StatelessWidget {
                     const SizedBox(height: 8),
 
                     // Session Description
-                    const Text(
-                      WorkoutSessionData.sessionDescription,
-                      style: TextStyle(
+                    Text(
+                      description,
+                      style: const TextStyle(
                         color: Color(0xFFB5B5B5),
                         fontSize: 11,
                         height: 1.5,
@@ -119,12 +136,12 @@ class WorkoutOverviewScreen extends StatelessWidget {
                       children: [
                         _buildInfoChip(
                           Icons.timer_outlined,
-                          WorkoutSessionData.sessionDuration,
+                          duration,
                         ),
                         const SizedBox(width: 10),
                         _buildInfoChip(
                           Icons.fitness_center,
-                          WorkoutSessionData.sessionExerciseCount,
+                          exerciseCount,
                         ),
                       ],
                     ),
@@ -132,9 +149,9 @@ class WorkoutOverviewScreen extends StatelessWidget {
                     const SizedBox(height: 22),
 
                     // Workouts Section Title
-                    const Text(
-                      'Workouts',
-                      style: TextStyle(
+                    Text(
+                      sectionTitle,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontFamily: 'Merriweather Sans',
                         fontSize: 16,
@@ -145,16 +162,17 @@ class WorkoutOverviewScreen extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     // Exercises list
-                    ...exercises.map((exercise) {
+                    ...exerciseList.map((exercise) {
                       return WorkoutItemCard(
                         exercise: exercise,
                         onTap: () {
-                          final initialIndex = exercises.indexOf(exercise);
+                          final initialIndex = exerciseList.indexOf(exercise);
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => ExerciseSessionScreen(
                                 initialExerciseIndex: initialIndex,
+                                exercises: exerciseList,
                               ),
                             ),
                           );

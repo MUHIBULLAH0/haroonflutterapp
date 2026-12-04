@@ -1,7 +1,8 @@
-
 import 'package:flutter/material.dart';
+import 'package:gym_app/core/constants/app_colors.dart';
 import 'package:gym_app/core/services/firebase_auth_service.dart';
-import 'package:gym_app/features/member/homescreen.dart';
+import 'package:gym_app/features/auth/widgets/auth_widgets.dart';
+import 'package:gym_app/features/profile/screens/profile_setup_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -16,18 +17,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool hideConfirmPassword = true;
   bool isLoading = false;
 
-  final Color blue = const Color(0xFF2196F3);
-  final Color fieldColor = const Color(0xFF1D1D1D);
-
-  final TextEditingController usernameController =
-      TextEditingController();
-
-  final TextEditingController emailController =
-      TextEditingController();
-
-  final TextEditingController passwordController =
-      TextEditingController();
-
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController emailController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
   final TextEditingController confirmPasswordController =
       TextEditingController();
 
@@ -40,328 +32,180 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  Widget inputField(
-    String hint,
-    IconData icon, {
-    bool password = false,
-    bool confirm = false,
-    TextEditingController? controller,
-  }) {
-    bool hidden =
-        confirm ? hideConfirmPassword : hidePassword;
+  Future<void> _handleSignUp() async {
+    final username = usernameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final confirmPassword = confirmPasswordController.text;
 
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      decoration: BoxDecoration(
-        color: fieldColor,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: Colors.white,
-            size: 16,
-          ),
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter email and password')),
+      );
+      return;
+    }
 
-          const SizedBox(width: 10),
+    if (password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match!')),
+      );
+      return;
+    }
 
-          Expanded(
-            child: TextField(
-              controller: controller,
-              obscureText: password && hidden,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-              ),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-          ),
-
-          if (password)
-            GestureDetector(
-              onTap: () {
-                setState(() {
-                  if (confirm) {
-                    hideConfirmPassword =
-                        !hideConfirmPassword;
-                  } else {
-                    hidePassword = !hidePassword;
-                  }
-                });
-              },
-              child: Icon(
-                hidden
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: Colors.white,
-                size: 16,
-              ),
-            ),
-        ],
-      ),
-    );
+    setState(() => isLoading = true);
+    try {
+      await _authService.signUpWithEmailPassword(
+        email,
+        password,
+        displayName: username,
+      );
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const ProfileSetupScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Signup failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
   }
 
-  Widget divider() {
-    return Row(
-      children: [
-        const Expanded(
-          child: Divider(color: Colors.white24),
-        ),
-
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8),
-          child: Text(
-            'OR',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-            ),
-          ),
-        ),
-
-        const Expanded(
-          child: Divider(color: Colors.white24),
-        ),
-      ],
-    );
+  Future<void> _handleGoogleSignIn() async {
+    setState(() => isLoading = true);
+    try {
+      final userCred = await _authService.signInWithGoogle();
+      if (userCred != null && mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const ProfileSetupScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Google Sign-In failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
   }
 
-  Widget socialButton(
-    String text,
-    String imagePath, {
-    required VoidCallback onPressed,
-  }) {
-    return SizedBox(
-      height: 40,
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              imagePath,
-              width: 18,
-              height: 18,
-              fit: BoxFit.contain,
-            ),
-
-            const SizedBox(width: 12),
-
-            Text(
-              text,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _handleAppleSignIn() async {
+    setState(() => isLoading = true);
+    try {
+      final userCred = await _authService.signInWithApple();
+      if (userCred != null && mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const ProfileSetupScreen()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Apple Sign-In failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 17),
-
+          padding: const EdgeInsets.fromLTRB(18, 28, 18, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-
             children: [
-              const SizedBox(height: 12),
-
-              // Status Bar Design
-              const Row(
-                children: [
-                  Text(
-                    '9:41',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                    ),
-                  ),
-
-                  Spacer(),
-
-                  Icon(
-                    Icons.signal_cellular_alt,
-                    color: Colors.white,
-                    size: 15,
-                  ),
-
-                  SizedBox(width: 4),
-
-                  Icon(
-                    Icons.wifi,
-                    color: Colors.white,
-                    size: 15,
-                  ),
-
-                  SizedBox(width: 5),
-
-                  Icon(
-                    Icons.battery_full,
-                    color: Colors.white,
-                    size: 19,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
               // Heading
               const Text(
                 'SignUp',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 29,
+                  fontSize: 30,
                   fontWeight: FontWeight.bold,
+                  fontFamily: 'Merriweather Sans',
                 ),
               ),
-
-              const SizedBox(height: 5),
-
+              const SizedBox(height: 6),
               const Text(
                 'Fill out the following details or use social\n'
                 'accounts to quick login',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
+                  color: Colors.white70,
+                  fontSize: 10.5,
                   height: 1.4,
                 ),
               ),
 
-              const SizedBox(height: 27),
+              const SizedBox(height: 28),
 
               // Username
-              inputField(
-                'Username',
-                Icons.person_outline,
+              AuthInputField(
+                hint: 'Username',
+                icon: Icons.person_outline,
                 controller: usernameController,
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               // Email
-              inputField(
-                'Email Address',
-                Icons.mail_outline,
+              AuthInputField(
+                hint: 'Email',
+                icon: Icons.mail_outline,
                 controller: emailController,
+                keyboardType: TextInputType.emailAddress,
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               // Password
-              inputField(
-                'Password',
-                Icons.lock_outline,
-                password: true,
+              AuthInputField(
+                hint: 'Password',
+                icon: Icons.lock_outline,
                 controller: passwordController,
+                isPassword: true,
+                obscureText: hidePassword,
+                onToggleVisibility: () {
+                  setState(() => hidePassword = !hidePassword);
+                },
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               // Confirm Password
-              inputField(
-                'Confirm Password',
-                Icons.lock_outline,
-                password: true,
-                confirm: true,
+              AuthInputField(
+                hint: 'Confirm Password',
+                icon: Icons.lock_outline,
                 controller: confirmPasswordController,
+                isPassword: true,
+                obscureText: hideConfirmPassword,
+                onToggleVisibility: () {
+                  setState(() => hideConfirmPassword = !hideConfirmPassword);
+                },
               ),
 
               const SizedBox(height: 26),
 
-              // Signup Button
+              // Pill SignUp Button
               SizedBox(
-                height: 43,
                 width: double.infinity,
+                height: 46,
                 child: ElevatedButton(
-                  onPressed: isLoading
-                      ? null
-                      : () async {
-                          final username = usernameController.text.trim();
-                          final email = emailController.text.trim();
-                          final password = passwordController.text;
-                          final confirmPassword =
-                              confirmPasswordController.text;
-
-                          if (email.isEmpty || password.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Please enter email and password',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-
-                          if (password != confirmPassword) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Passwords do not match!',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-
-                          setState(() => isLoading = true);
-                          try {
-                            await _authService.signUpWithEmailPassword(
-                              email,
-                              password,
-                              displayName: username,
-                            );
-                            if (context.mounted) {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const HomeScreen(),
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Signup failed: $e'),
-                                ),
-                              );
-                            }
-                          } finally {
-                            if (mounted) setState(() => isLoading = false);
-                          }
-                        },
+                  onPressed: isLoading ? null : _handleSignUp,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: blue,
+                    backgroundColor: AppColors.primaryBlue,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -380,36 +224,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       : const Text(
                           'SignUp',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                 ),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
 
               // Login Navigation
               Center(
                 child: GestureDetector(
-                  onTap: () {
-                    Navigator.pop(context);
-                  },
+                  onTap: () => Navigator.pop(context),
                   child: RichText(
                     text: const TextSpan(
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: Colors.white70, fontSize: 11.5),
                       children: [
-                        TextSpan(
-                          text: 'Already have an account? ',
-                        ),
-
+                        TextSpan(text: 'Already have an account? '),
                         TextSpan(
                           text: 'Login',
                           style: TextStyle(
-                            color: Color(0xFF2196F3),
+                            color: AppColors.primaryBlue,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -419,72 +255,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
 
-              const SizedBox(height: 27),
+              const SizedBox(height: 28),
 
-              // OR Divider
-              divider(),
+              const AuthOrDivider(),
 
-              const SizedBox(height: 27),
+              const SizedBox(height: 28),
 
-              // Google Button
-              socialButton(
-                'Continue with Google',
-                'assets/images/socialmedia/google.png',
-                onPressed: () async {
-                  setState(() => isLoading = true);
-                  try {
-                    final userCred = await _authService.signInWithGoogle();
-                    if (userCred != null && context.mounted) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const HomeScreen(),
-                        ),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Google Sign-In failed: $e')),
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => isLoading = false);
-                  }
-                },
+              AuthSocialButton(
+                text: 'Continue with Google',
+                imagePath: 'assets/images/socialmedia/google.png',
+                onPressed: isLoading ? null : _handleGoogleSignIn,
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
-              // Apple Button
-              socialButton(
-                'Continue with Apple',
-                'assets/images/socialmedia/apple.png',
-                onPressed: () async {
-                  setState(() => isLoading = true);
-                  try {
-                    final userCred = await _authService.signInWithApple();
-                    if (userCred != null && context.mounted) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const HomeScreen(),
-                        ),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Apple Sign-In failed: $e')),
-                      );
-                    }
-                  } finally {
-                    if (mounted) setState(() => isLoading = false);
-                  }
-                },
+              AuthSocialButton(
+                text: 'Continue with Apple',
+                imagePath: 'assets/images/socialmedia/apple.png',
+                onPressed: isLoading ? null : _handleAppleSignIn,
               ),
-
-              const SizedBox(height: 15),
             ],
           ),
         ),

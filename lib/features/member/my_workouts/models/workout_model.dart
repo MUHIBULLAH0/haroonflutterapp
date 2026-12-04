@@ -40,7 +40,7 @@ class WorkoutSessionData {
       'mindful movements. Perfect for post-workout recovery or rest days, '
       'these exercises help prevent injury, support joint health, and '
       'promote relaxation for both body and mind.';
-  static const String sessionDuration = '34 Mins';
+  static const String sessionDuration = '34 Mints';
   static const String sessionExerciseCount = '12 Exercise';
   static const String bannerImage = 'assets/images/workouts/recovery_banner.png';
 
@@ -48,23 +48,27 @@ class WorkoutSessionData {
     return [
       const WorkoutExercise(
         id: 1,
-        stepNumber: 1,
+        stepNumber: 8,
         title: 'Tree Pose',
         description: 'Focus on balance, stability, and calming mental focus.',
         durationText: '08 Mints',
         progress: 0.85,
         imagePath: 'assets/images/workouts/tree_pose.png',
         thumbnailPath: 'assets/images/workouts/tree_pose_thumb.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF333333),
       ),
       const WorkoutExercise(
         id: 2,
-        stepNumber: 2,
+        stepNumber: 12,
         title: 'Cobra Stretch',
         description: 'Opens chest and strengthens the spine and lower back.',
         durationText: '08 Mints',
-        progress: 0.03,
+        progress: 0.04,
         imagePath: 'assets/images/workouts/cobra_strength.png',
         thumbnailPath: 'assets/images/workouts/cobra_stretch.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF333333),
       ),
       const WorkoutExercise(
         id: 3,
@@ -73,8 +77,72 @@ class WorkoutSessionData {
         description: 'Engages glutes, hamstrings, and stretches hip flexors.',
         durationText: '08 Mints',
         progress: 0.0,
-        imagePath: 'assets/images/workouts/workout.png',
+        imagePath: 'assets/images/workouts/recovery_banner.png',
         thumbnailPath: 'assets/images/workouts/bridge_pose.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF333333),
+      ),
+      const WorkoutExercise(
+        id: 4,
+        stepNumber: 8,
+        title: "Child's Pose",
+        description: 'Gently stretches your back, hips, thighs, and ankles.',
+        durationText: '08 Mints',
+        progress: 0.0,
+        imagePath: 'assets/images/workouts/tree_pose.png',
+        thumbnailPath: 'assets/images/workouts/tree_pose_thumb.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF333333),
+      ),
+    ];
+  }
+
+  static const String strengthTitle = 'Lower Body Workout';
+  static const String strengthDescription =
+      'This workout focuses on strengthening your glutes, quads, hamstrings, '
+      'and calves through a variety of compound and isolation movements. '
+      'Improve lower body strength, balance, and stability while boosting '
+      'overall athletic performance and endurance.';
+  static const String strengthBannerImage =
+      'assets/images/workouts/strength_squat.png';
+
+  static List<WorkoutExercise> getStrengthExercises() {
+    return const [
+      WorkoutExercise(
+        id: 1,
+        stepNumber: 1,
+        title: 'Lunges',
+        description: 'Builds single-leg strength, balance, and glute power.',
+        durationText: '08 Mints',
+        progress: 0.85,
+        imagePath: 'assets/images/workouts/cobra_strength.png',
+        thumbnailPath: 'assets/images/workouts/strength_cable.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF1A1A1A),
+      ),
+      WorkoutExercise(
+        id: 2,
+        stepNumber: 2,
+        title: 'Goblet Squat',
+        description: 'Targets quads, core, and hip mobility with control.',
+        durationText: '08 Mints',
+        progress: 0.85,
+        imagePath: 'assets/images/workouts/cobra_strength.png',
+        thumbnailPath: 'assets/images/workouts/strength_squat.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF1A1A1A),
+      ),
+      WorkoutExercise(
+        id: 3,
+        stepNumber: 3,
+        title: 'Deadlifts',
+        description: 'Strengthens hamstrings, glutes, and posterior chain.',
+        durationText: '08 Mints',
+        progress: 0.04,
+        imagePath: 'assets/images/workouts/cobra_strength.png',
+        thumbnailPath: 'assets/images/workouts/strength_crossover.png',
+        textColor: Colors.black,
+        subtitleColor: Color(0xFF1A1A1A),
       ),
     ];
   }

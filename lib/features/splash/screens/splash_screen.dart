@@ -1,4 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:gym_app/features/member/homescreen.dart';
 import 'package:gym_app/features/onboarding/presentation/screens/onboardscreeen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -13,13 +16,17 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    Future.delayed(const Duration(seconds: 5), () {
+    Future.delayed(const Duration(seconds: 3), () {
       if (!mounted) return;
+
+      final isLoggedIn =
+          Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
 
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (context) => const OnboardingScreen(),
+          builder: (context) =>
+              isLoggedIn ? const HomeScreen() : const OnboardingScreen(),
         ),
         (route) => false,
       );

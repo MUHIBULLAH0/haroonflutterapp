@@ -26,21 +26,36 @@ class FirebaseAuthService {
         final GoogleSignIn googleSignIn = GoogleSignIn(
           scopes: ['email', 'profile'],
         );
-        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-        if (googleUser == null) {
-          // User canceled sign-in
-          return null;
+        try {
+          final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+          if (googleUser == null) {
+            // User canceled sign-in
+            return null;
+          }
+
+          final GoogleSignInAuthentication googleAuth =
+              await googleUser.authentication;
+
+          if (googleAuth.idToken == null && googleAuth.accessToken == null) {
+            throw Exception(
+              'Google Sign-In did not return authentication tokens. '
+              'Verify SHA-1 and OAuth client configuration in Firebase.',
+            );
+          }
+
+          final OAuthCredential credential = GoogleAuthProvider.credential(
+            accessToken: googleAuth.accessToken,
+            idToken: googleAuth.idToken,
+          );
+
+          return await _auth.signInWithCredential(credential);
+        } catch (e) {
+          // Clear any cached half-authenticated Google session so next retry works cleanly.
+          try {
+            await googleSignIn.signOut();
+          } catch (_) {}
+          rethrow;
         }
-
-        final GoogleSignInAuthentication googleAuth =
-            await googleUser.authentication;
-
-        final OAuthCredential credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-
-        return await _auth.signInWithCredential(credential);
       }
     } catch (e) {
       debugPrint('Error signing in with Google: $e');
@@ -110,6 +125,29 @@ class FirebaseAuthService {
       await cred.user?.updateDisplayName(displayName);
     }
     return cred;
+  }
+
+  // ==========================================
+  // PASSWORD RESET & CHANGE
+  // ==========================================
+  Future<void> sendPasswordResetEmail(String email) async {
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  }
+
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      return;
+    }
+    final cred = EmailAuthProvider.credential(
+      email: user.email!,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(cred);
+    await user.updatePassword(newPassword);
   }
 
   // ==========================================

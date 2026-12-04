@@ -82,22 +82,20 @@ class WorkoutItemCard extends StatelessWidget {
                     ),
                   ),
 
-                  if (exercise.progress > 0) ...[
-                    const SizedBox(height: 5),
+                  const SizedBox(height: 5),
 
-                    // Progress bar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: exercise.progress,
-                        minHeight: 3,
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.primaryBlue,
-                        ),
+                  // Progress bar
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: exercise.progress,
+                      minHeight: 3,
+                      backgroundColor: Colors.white.withValues(alpha: 0.12),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColors.primaryBlue,
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),

@@ -104,25 +104,26 @@ class NotificationScreen extends StatelessWidget {
         GestureDetector(
           onTap: () => Navigator.pop(context),
           child: Container(
-            width: 32,
-            height: 32,
+            width: 34,
+            height: 34,
             decoration: const BoxDecoration(
               color: cardColor,
               shape: BoxShape.circle,
             ),
+            alignment: Alignment.center,
             child: const Icon(
-              Icons.arrow_back_ios_new,
+              Icons.chevron_left,
               color: Colors.white,
-              size: 14,
+              size: 20,
             ),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         const Text(
           'Notification',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.bold,
             fontFamily: 'Merriweather Sans',
           ),

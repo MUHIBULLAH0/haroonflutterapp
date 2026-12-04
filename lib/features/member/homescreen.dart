@@ -1,15 +1,25 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_bottom_nav.dart';
 import '../notifications/screens/notification_screen.dart';
+import '../profile/screens/profile_screen.dart';
 import 'my_workouts/screens/workout_overview_screen.dart';
 import 'my_workouts/screens/all_workouts_screen.dart';
 import 'progress/screens/progress_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   static const Color backgroundColor = Color(0xFF111111);
   static const Color cardColor = Color(0xFF1C1C1C);
   static const Color blueColor = Color(0xFF2196F3);
+
+  int _selectedDayIndex = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -89,58 +99,72 @@ class HomeScreen extends StatelessWidget {
       ),
 
       // Bottom Navigation
-      bottomNavigationBar: buildBottomNavigation(context),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 0),
     );
   }
 
   // 1. PROFILE HEADER
   Widget buildHeader(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    final displayName = user?.displayName?.trim();
+    final userName = (displayName != null && displayName.isNotEmpty)
+        ? displayName
+        : 'Ali Khan';
+
     return Row(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: blueColor, width: 2),
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/images/avatars/profile.png',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return const Icon(Icons.person, color: Colors.white);
-              },
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 10),
-
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Good morning",
-              style: TextStyle(
-                color: Colors.white60,
-                fontSize: 8,
-                fontFamily: 'Merriweather Sans',
+        GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+            );
+          },
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: blueColor, width: 2),
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/avatars/profile.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(Icons.person, color: Colors.white);
+                    },
+                  ),
+                ),
               ),
-            ),
-
-            SizedBox(height: 3),
-
-            Text(
-              "Ali Khan",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Merriweather Sans',
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "Good morning",
+                    style: TextStyle(
+                      color: Colors.white60,
+                      fontSize: 8,
+                      fontFamily: 'Merriweather Sans',
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    userName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Merriweather Sans',
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
 
         const Spacer(),
@@ -170,51 +194,68 @@ class HomeScreen extends StatelessWidget {
 
   // 2. WEEKLY CALENDAR
   Widget buildCalendar() {
-    List<String> days = ["S", "M", "T", "W", "T", "F", "S"];
-
-    List<String> dates = ["16", "17", "18", "19", "20", "21", "22"];
+    const List<String> shortDays = ["S", "M", "T", "W", "T", "F", "S"];
+    const List<String> fullDays = [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+    ];
+    const List<String> dates = ["16", "17", "18", "19", "20", "21", "22"];
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: List.generate(7, (index) {
-        bool selected = index == 2;
+        final bool selected = index == _selectedDayIndex;
 
-        return Column(
-          children: [
-            Text(
-              days[index],
-              style: const TextStyle(color: Colors.white54, fontSize: 8),
+        return GestureDetector(
+          onTap: () {
+            setState(() {
+              _selectedDayIndex = index;
+            });
+          },
+          child: Container(
+            width: 36,
+            height: 54,
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: selected ? blueColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
             ),
-
-            const SizedBox(height: 7),
-
-            Container(
-              width: 35,
-              height: 44,
-              decoration: BoxDecoration(
-                color: selected ? blueColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              alignment: Alignment.center,
-              child: Container(
-                width: 23,
-                height: 23,
-                decoration: BoxDecoration(
-                  color: selected ? Colors.white : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  dates[index],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  selected ? fullDays[index] : shortDays[index],
                   style: TextStyle(
-                    color: selected ? blueColor : blueColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                    color: selected ? Colors.white : Colors.white54,
+                    fontSize: 9,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
-              ),
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white : Colors.transparent,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    dates[index],
+                    style: const TextStyle(
+                      color: blueColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       }),
     );
@@ -270,7 +311,6 @@ class HomeScreen extends StatelessWidget {
                     icon: Icons.directions_walk,
                     value: "12.9k",
                     label: "Steps",
-                    showBorder: true,
                   ),
                 ),
 
@@ -453,62 +493,6 @@ class HomeScreen extends StatelessWidget {
             const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 14),
           ],
         ),
-      ),
-    );
-  }
-
-  // 6. BOTTOM NAVIGATION
-  Widget buildBottomNavigation(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      height: 45,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          buildNavIcon(Icons.home_filled, true),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AllWorkoutsScreen(),
-                ),
-              );
-            },
-            child: buildNavIcon(Icons.fitness_center, false),
-          ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ProgressScreen(),
-                ),
-              );
-            },
-            child: buildNavIcon(Icons.bar_chart, false),
-          ),
-          buildNavIcon(Icons.person_outline, false),
-        ],
-      ),
-    );
-  }
-
-  Widget buildNavIcon(IconData icon, bool selected) {
-    return Container(
-      padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(
-        color: selected ? blueColor : Colors.transparent,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Icon(
-        icon,
-        color: selected ? Colors.white : Colors.white54,
-        size: 18,
       ),
     );
   }

@@ -12,7 +12,20 @@
           "package_name": "com.example.gym_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "519361953124-7p5mtkf0891h2augq18hrli4qp8lthk8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.gym_app",
+            "certificate_hash": "8042f13ba7a8975ec0802154f28f6a830d50e758"
+          }
+        },
+        {
+          "client_id": "519361953124-gg4ls0s6rb7tn7vr2khp8pq1iequ5pln.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAuD-Fq0Dhtk7NcJwaQOz73DazgidgVFBA"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "519361953124-gg4ls0s6rb7tn7vr2khp8pq1iequ5pln.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "519361953124-gmjt1ksla4ivjg2ts2itpr88ke3m3i2k.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.gymApp"
+              }
+            }
+          ]
         }
       }
     }

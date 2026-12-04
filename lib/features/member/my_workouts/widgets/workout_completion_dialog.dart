@@ -1,20 +1,24 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 
 class WorkoutCompletionDialog extends StatelessWidget {
   final VoidCallback onBackToWorkout;
   final VoidCallback onSeeLeaderboard;
+  final String title;
 
   const WorkoutCompletionDialog({
     super.key,
     required this.onBackToWorkout,
     required this.onSeeLeaderboard,
+    this.title = "Congratulation You've completing your workout!",
   });
 
   static Future<void> show(
     BuildContext context, {
     required VoidCallback onBackToWorkout,
     required VoidCallback onSeeLeaderboard,
+    String title = "Congratulation You've completing your workout!",
   }) {
     return showDialog(
       context: context,
@@ -23,6 +27,7 @@ class WorkoutCompletionDialog extends StatelessWidget {
       builder: (context) => WorkoutCompletionDialog(
         onBackToWorkout: onBackToWorkout,
         onSeeLeaderboard: onSeeLeaderboard,
+        title: title,
       ),
     );
   }
@@ -59,10 +64,10 @@ class WorkoutCompletionDialog extends StatelessWidget {
               const SizedBox(height: 18),
 
               // Title
-              const Text(
-                "Congratulation You've completing your workout!",
+              Text(
+                title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppColors.primaryBlue,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -93,7 +98,10 @@ class WorkoutCompletionDialog extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: onBackToWorkout,
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 12,
+                        ),
                         side: BorderSide(
                           color: AppColors.primaryBlue.withValues(alpha: 0.7),
                           width: 1.2,
@@ -105,6 +113,8 @@ class WorkoutCompletionDialog extends StatelessWidget {
                       ),
                       child: const Text(
                         'Back to Workout',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.primaryBlue,
                           fontSize: 11,
@@ -121,7 +131,10 @@ class WorkoutCompletionDialog extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: onSeeLeaderboard,
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 12,
+                        ),
                         backgroundColor: AppColors.primaryBlue,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -130,6 +143,8 @@ class WorkoutCompletionDialog extends StatelessWidget {
                       ),
                       child: const Text(
                         'See Leaderboard',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -149,69 +164,160 @@ class WorkoutCompletionDialog extends StatelessWidget {
 
   Widget _buildCelebrationGraphic() {
     return SizedBox(
-      width: 72,
-      height: 72,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Background soft glow
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.primaryBlue.withValues(alpha: 0.12),
-            ),
-          ),
-          // Confetti dots & sparkles
-          Positioned(
-            top: 6,
-            left: 14,
-            child: _confettiStar(const Color(0xFFFFC107), 8),
-          ),
-          Positioned(
-            top: 12,
-            right: 12,
-            child: _confettiDot(const Color(0xFF4CAF50), 6),
-          ),
-          Positioned(
-            top: 2,
-            right: 26,
-            child: _confettiStar(const Color(0xFFFF5722), 7),
-          ),
-          Positioned(
-            bottom: 12,
-            left: 10,
-            child: _confettiDot(const Color(0xFF2196F3), 5),
-          ),
-          Positioned(
-            bottom: 10,
-            right: 14,
-            child: _confettiStar(const Color(0xFFFFEB3B), 7),
-          ),
-          // Center Party Popper Icon
-          Transform.rotate(
-            angle: -0.2,
-            child: const Icon(
-              Icons.celebration,
-              color: Color(0xFF4FC3F7),
-              size: 44,
-            ),
-          ),
-        ],
-      ),
+      width: 96,
+      height: 96,
+      child: CustomPaint(painter: _PartyPopperPainter()),
+    );
+  }
+}
+
+class _PartyPopperPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Cone vertices (pointing bottom-left, opening top-right)
+    final tip = Offset(w * 0.22, h * 0.84);
+    final openTopLeft = Offset(w * 0.30, h * 0.42);
+    final openBottomRight = Offset(w * 0.66, h * 0.72);
+
+    // Draw striped cone clipped to triangle
+    final conePath = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(openTopLeft.dx, openTopLeft.dy)
+      ..lineTo(openBottomRight.dx, openBottomRight.dy)
+      ..close();
+
+    canvas.save();
+    canvas.clipPath(conePath);
+
+    // Base blue fill
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h),
+      Paint()..color = const Color(0xFF1E96FC),
+    );
+
+    // Orange diagonal stripes matching the Figma popper cone
+    final stripePaint = Paint()..color = const Color(0xFFFF6D2E);
+    final stripeOffsets = [0.22, 0.44, 0.66];
+    for (final t in stripeOffsets) {
+      final p1 = Offset.lerp(tip, openTopLeft, t)!;
+      final p2 = Offset.lerp(tip, openTopLeft, t + 0.11)!;
+      final q2 = Offset.lerp(tip, openBottomRight, t + 0.11)!;
+      final q1 = Offset.lerp(tip, openBottomRight, t)!;
+      final stripe = Path()
+        ..moveTo(p1.dx, p1.dy)
+        ..lineTo(p2.dx, p2.dy)
+        ..lineTo(q2.dx, q2.dy)
+        ..lineTo(q1.dx, q1.dy)
+        ..close();
+      canvas.drawPath(stripe, stripePaint);
+    }
+    canvas.restore();
+
+    // Dark mouth ellipse at opening of cone
+    final mouthCenter = Offset(
+      (openTopLeft.dx + openBottomRight.dx) / 2,
+      (openTopLeft.dy + openBottomRight.dy) / 2,
+    );
+    canvas.save();
+    canvas.translate(mouthCenter.dx, mouthCenter.dy);
+    canvas.rotate(0.70);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: w * 0.47, height: h * 0.11),
+      Paint()..color = const Color(0xFF103E78),
+    );
+    canvas.restore();
+
+    // Bursting confetti streamers
+    final streamerColors = [
+      const Color(0xFFFFB703),
+      const Color(0xFFFF595E),
+      const Color(0xFF1E96FC),
+    ];
+
+    final yellowRibbon = Paint()
+      ..color = streamerColors[0]
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.47, h * 0.48)
+        ..quadraticBezierTo(w * 0.42, h * 0.25, w * 0.56, h * 0.14),
+      yellowRibbon,
+    );
+
+    final redRibbon = Paint()
+      ..color = streamerColors[1]
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.55, h * 0.52)
+        ..quadraticBezierTo(w * 0.72, h * 0.42, w * 0.84, h * 0.28),
+      redRibbon,
+    );
+
+    final blueRibbon = Paint()
+      ..color = streamerColors[2]
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.62, h * 0.58)
+        ..quadraticBezierTo(w * 0.78, h * 0.56, w * 0.87, h * 0.46),
+      blueRibbon,
+    );
+
+    // 4-point golden stars
+    _drawStar(canvas, Offset(w * 0.34, h * 0.22), 7.5, const Color(0xFFFFB703));
+    _drawStar(canvas, Offset(w * 0.76, h * 0.18), 6.5, const Color(0xFFFFB703));
+    _drawStar(canvas, Offset(w * 0.78, h * 0.58), 6.0, const Color(0xFFFFB703));
+
+    // Small colorful confetti dots
+    canvas.drawCircle(
+      Offset(w * 0.48, h * 0.12),
+      2.6,
+      Paint()..color = const Color(0xFFFF595E),
+    );
+    canvas.drawCircle(
+      Offset(w * 0.63, h * 0.24),
+      2.4,
+      Paint()..color = const Color(0xFF4CC9F0),
+    );
+    canvas.drawCircle(
+      Offset(w * 0.26, h * 0.34),
+      2.4,
+      Paint()..color = const Color(0xFFFF595E),
+    );
+    canvas.drawCircle(
+      Offset(w * 0.86, h * 0.38),
+      2.3,
+      Paint()..color = const Color(0xFFFFB703),
     );
   }
 
-  Widget _confettiStar(Color color, double size) {
-    return Icon(Icons.star, color: color, size: size);
+  void _drawStar(Canvas canvas, Offset center, double radius, Color color) {
+    final path = Path();
+    for (int i = 0; i < 8; i++) {
+      final angle = i * math.pi / 4;
+      final r = i.isEven ? radius : radius * 0.38;
+      final x = center.dx + r * math.cos(angle);
+      final y = center.dy + r * math.sin(angle);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color);
   }
 
-  Widget _confettiDot(Color color, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

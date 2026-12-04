@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 class ProgressScreen extends StatelessWidget {
-  const ProgressScreen({super.key});
+  final String title;
+
+  const ProgressScreen({
+    super.key,
+    this.title = 'Progress',
+  });
 
   // Theme colors matching the app
   static const Color backgroundColor = Color(0xFF111111);
@@ -13,7 +18,8 @@ class ProgressScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,6 +38,8 @@ class ProgressScreen extends StatelessWidget {
 
               // 3. Progress Chart Card
               buildProgressChartCard(),
+
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -39,26 +47,33 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  // Top header with back button and screen title
+  // Top header with circular dark back button and screen title
   Widget buildHeader(BuildContext context) {
     return Row(
       children: [
-        IconButton(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: Colors.white,
-            size: 16,
-          ),
-          onPressed: () {
+        GestureDetector(
+          onTap: () {
             Navigator.pop(context);
           },
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: const BoxDecoration(
+              color: Color(0xFF1C1C1E),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.chevron_left,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
         ),
         const SizedBox(width: 12),
-        const Text(
-          'Progress',
-          style: TextStyle(
+        Text(
+          title,
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 16,
             fontWeight: FontWeight.bold,
@@ -207,7 +222,7 @@ class ProgressScreen extends StatelessWidget {
         color: cardColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: blueColor.withValues(alpha: 0.3),
+          color: Colors.white.withValues(alpha: 0.04),
           width: 1,
         ),
       ),
@@ -325,41 +340,32 @@ class SimpleWaveChartPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
 
-    // 3. Define the wave path points matching the mockup
-    final Path path = Path();
-    path.moveTo(0, size.height * 0.85);
+    // 3. Smooth multi-peak cubic wave curve matching the Figma Track Progress chart
+    final points = <Offset>[
+      Offset(0, size.height * 0.88),
+      Offset(size.width * 0.14, size.height * 0.28),
+      Offset(size.width * 0.29, size.height * 0.78),
+      Offset(size.width * 0.44, size.height * 0.36),
+      Offset(size.width * 0.60, size.height * 0.72),
+      Offset(size.width * 0.74, size.height * 0.20),
+      Offset(size.width * 0.88, size.height * 0.06),
+      Offset(size.width, size.height * 0.38),
+    ];
 
-    // First wave
-    path.quadraticBezierTo(
-      size.width * 0.12,
-      size.height * 0.35,
-      size.width * 0.22,
-      size.height * 0.80,
-    );
-
-    // Second wave
-    path.quadraticBezierTo(
-      size.width * 0.35,
-      size.height * 0.40,
-      size.width * 0.48,
-      size.height * 0.75,
-    );
-
-    // Third high wave reaching peak ~88%
-    path.quadraticBezierTo(
-      size.width * 0.65,
-      size.height * 0.05,
-      size.width * 0.82,
-      size.height * 0.10,
-    );
-
-    // Ending slope
-    path.quadraticBezierTo(
-      size.width * 0.92,
-      size.height * 0.25,
-      size.width,
-      size.height * 0.40,
-    );
+    final Path path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (int i = 0; i < points.length - 1; i++) {
+      final current = points[i];
+      final next = points[i + 1];
+      final controlX = (current.dx + next.dx) / 2;
+      path.cubicTo(
+        controlX,
+        current.dy,
+        controlX,
+        next.dy,
+        next.dx,
+        next.dy,
+      );
+    }
 
     // 4. Create closed path for the fill shader
     final Path fillPath = Path.from(path)
