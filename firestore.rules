@@ -1,0 +1,225 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the PureMove Gym App (puremove-gym-app-9b41a):
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields:
+//   - uid: string (optional, <= 128 chars, must match auth.uid, immutable)
+//   - displayName: string (optional, 0..100 chars)
+//   - email: string (optional, <= 254 chars, empty or valid email format)
+//   - photoUrl: string (optional, 0..500 chars)
+//   - photoURL: string (optional, 0..500 chars)
+//   - gender: string (optional, 1..30 chars)
+//   - age: int (optional, 0..150)
+//   - weight: number (int or float, optional, 0..1000)
+//   - weightUnit: string (optional, 1..10 chars)
+//   - height: number (int or float, optional, 0..300)
+//   - heightUnit: string (optional, 1..10 chars)
+//   - goal: string (optional, 1..100 chars)
+//   - activityLevel: string (optional, 1..50 chars)
+//   - profileCompleted: bool (optional)
+//   - completedWorkouts: int (optional, 0..1000000)
+//   - steps: int (optional, 0..10000000)
+//   - calories: int (optional, 0..10000000)
+//   - progressPercent: int (optional, 0..100)
+//   - createdAt: timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Subcollection: users/{userId}/daily_stats
+// Document ID: {dateKey} (YYYY-MM-DD)
+// Fields:
+//   - date: string (optional, YYYY-MM-DD)
+//   - completedWorkouts: int (optional, 0..1000000)
+//   - steps: int (optional, 0..10000000)
+//   - calories: int (optional, 0..10000000)
+//   - createdAt: timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: workouts
+// Document ID: {workoutId}
+// Access: Read-only for authenticated users; managed server-side / admin-seeded.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        (!('uid' in resource.data) && request.resource.data.uid == request.auth.uid) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields haven't changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate YYYY-MM-DD date key format
+    function isValidDateKey(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$");
+    }
+
+    // Validate optional string (if present, must be string within length bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate optional non-negative integer within upper bound
+    function isValidOptionalNonNegInt(data, field, maxVal) {
+      return !(field in data) ||
+        (data[field] is int &&
+         data[field] >= 0 &&
+         data[field] <= maxVal);
+    }
+
+    // Validate optional non-negative number (int or float) within upper bound
+    function isValidOptionalNonNegNumber(data, field, maxVal) {
+      return !(field in data) ||
+        ((data[field] is int || data[field] is float) &&
+         data[field] >= 0 &&
+         data[field] <= maxVal);
+    }
+
+    // Validate optional boolean
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // Validate optional timestamp
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'email', 'photoUrl', 'photoURL',
+          'gender', 'age', 'weight', 'weightUnit', 'height', 'heightUnit',
+          'goal', 'activityLevel', 'profileCompleted',
+          'completedWorkouts', 'steps', 'calories', 'progressPercent',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+        isValidOptionalString(data, 'displayName', 0, 100) &&
+        (!('email' in data) || (data.email is string && (data.email.size() == 0 || isValidEmail(data.email)))) &&
+        isValidOptionalString(data, 'photoUrl', 0, 500) &&
+        isValidOptionalString(data, 'photoURL', 0, 500) &&
+        isValidOptionalString(data, 'gender', 1, 30) &&
+        isValidOptionalNonNegInt(data, 'age', 150) &&
+        isValidOptionalNonNegNumber(data, 'weight', 1000) &&
+        isValidOptionalString(data, 'weightUnit', 1, 10) &&
+        isValidOptionalNonNegNumber(data, 'height', 300) &&
+        isValidOptionalString(data, 'heightUnit', 1, 10) &&
+        isValidOptionalString(data, 'goal', 1, 100) &&
+        isValidOptionalString(data, 'activityLevel', 1, 50) &&
+        isValidOptionalBool(data, 'profileCompleted') &&
+        isValidOptionalNonNegInt(data, 'completedWorkouts', 1000000) &&
+        isValidOptionalNonNegInt(data, 'steps', 10000000) &&
+        isValidOptionalNonNegInt(data, 'calories', 10000000) &&
+        isValidOptionalNonNegInt(data, 'progressPercent', 100) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidDailyStats(data) {
+      return hasOnlyAllowedFields([
+          'date', 'completedWorkouts', 'steps', 'calories',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('date' in data) || isValidDateKey(data.date)) &&
+        isValidOptionalNonNegInt(data, 'completedWorkouts', 1000000) &&
+        isValidOptionalNonNegInt(data, 'steps', 10000000) &&
+        isValidOptionalNonNegInt(data, 'calories', 10000000) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile documents (contain PII such as email -> owner-only access)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isValidUser(request.resource.data);
+      allow delete: if false;
+
+      // Daily workout/activity statistics keyed by YYYY-MM-DD
+      match /daily_stats/{dateKey} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidDateKey(dateKey) &&
+          isValidDailyStats(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidDateKey(dateKey) &&
+          (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+          isValidDailyStats(request.resource.data);
+        allow delete: if false;
+      }
+    }
+
+    // Global workout catalog (authenticated read-only; seeded/managed by admin)
+    match /workouts/{workoutId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

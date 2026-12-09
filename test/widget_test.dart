@@ -7,10 +7,10 @@ import 'package:gym_app/features/profile/screens/subscription_screen.dart';
 import 'package:gym_app/main.dart';
 
 void main() {
-  testWidgets('Splash screen renders LOGO and transitions to Onboarding',
+  testWidgets('Splash screen renders logo image and transitions to Onboarding',
       (WidgetTester tester) async {
     await tester.pumpWidget(const GYMApp());
-    expect(find.text('LOGO'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

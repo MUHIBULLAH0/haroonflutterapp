@@ -40,6 +40,7 @@ dependencies:
   google_sign_in: ^6.3.0
   sign_in_with_apple: ^6.1.4
   http: ^1.6.0
+  cloud_firestore: ^5.6.12
 
 dev_dependencies:
   flutter_test:
@@ -65,12 +66,12 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
+    - assets/images/logo/
     - assets/images/onboarding/
     - assets/images/avatars/
     - assets/images/socialmedia/
     - assets/images/workouts/
-    - assets/images/workouts/2.0x/
-    - assets/images/workouts/4.0x/
+    
     
 
   # An image asset can refer to one or more resolution-specific "variants", see

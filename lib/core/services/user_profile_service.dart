@@ -1,4 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 /// Stores the current user's profile setup details and completion state.
@@ -46,6 +48,23 @@ class UserProfileService extends ChangeNotifier {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
       _completedUids.add(uid);
+      if (Firebase.apps.isNotEmpty) {
+        final user = FirebaseAuth.instance.currentUser;
+        FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'displayName': user?.displayName ?? '',
+          'email': user?.email ?? '',
+          'gender': gender,
+          'age': age,
+          'weight': weight,
+          'weightUnit': weightUnit,
+          'height': height,
+          'heightUnit': heightUnit,
+          'goal': goal,
+          'activityLevel': activityLevel,
+          'profileCompleted': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true)).catchError((_) {});
+      }
     }
     notifyListeners();
   }

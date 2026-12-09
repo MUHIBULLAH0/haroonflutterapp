@@ -38,13 +38,14 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Center(
-        child: Text(
-          'LOGO',
-          style: const TextStyle(
-            fontFamily: 'Merriweather Sans',
-            fontSize: 56,
-            fontWeight: FontWeight.bold,
-            color: Color(0xff1E90FF),
+        child: ClipOval(
+          child: SizedBox(
+            width: 220,
+            height: 220,
+            child: Image.asset(
+              'assets/images/logo/app_logo.jpg',
+              fit: BoxFit.cover,
+            ),
           ),
         ),
       ),
