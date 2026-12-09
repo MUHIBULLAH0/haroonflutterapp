@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/community_service.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
+import '../../../core/widgets/user_avatar.dart';
 import 'challenge_detail_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
@@ -18,38 +20,11 @@ class CommunityScreen extends StatefulWidget {
 class _CommunityScreenState extends State<CommunityScreen> {
   late int _selectedTab;
 
-  final List<Map<String, String>> _leaderboardEntries = const [
-    {'rank': '4th', 'username': '@username', 'points': '360 Points'},
-    {'rank': '5th', 'username': '@username', 'points': '320 Points'},
-    {'rank': '6th', 'username': '@username', 'points': '320 Points'},
-    {'rank': '7th', 'username': '@username', 'points': '310 Points'},
-  ];
-
-  final List<Map<String, String>> _challenges = const [
-    {
-      'title': 'Squat 100\na Day',
-      'duration': '2 weeks',
-      'minutes': '28 Mints',
-      'image': 'assets/images/workouts/squat_challenge.jpg',
-    },
-    {
-      'title': 'Squat 100\na Day',
-      'duration': '2 weeks',
-      'minutes': '28 Mints',
-      'image': 'assets/images/workouts/squat_challenge.jpg',
-    },
-    {
-      'title': 'Squat 100\na Day',
-      'duration': '2 weeks',
-      'minutes': '28 Mints',
-      'image': 'assets/images/workouts/squat_challenge.jpg',
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialTabIndex;
+    CommunityService.instance.ensureCommunitySeeded().catchError((_) {});
   }
 
   @override
@@ -142,149 +117,171 @@ class _CommunityScreenState extends State<CommunityScreen> {
   // TAB 1: LEADERBOARD
   // ==========================================
   Widget _buildLeaderboardTab() {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        children: [
-          // Score & Current Rank Row
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return StreamBuilder<LeaderboardSnapshot>(
+      stream: CommunityService.instance.watchLeaderboard(),
+      builder: (context, snapshot) {
+        final lb = snapshot.data ?? LeaderboardSnapshot.fallback();
+        final entries = lb.entries;
+        final first = entries.isNotEmpty ? entries[0] : null;
+        final second = entries.length > 1 ? entries[1] : null;
+        final third = entries.length > 2 ? entries[2] : null;
+        final rest = entries.length > 3 ? entries.sublist(3) : const <LeaderboardEntry>[];
+
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
             children: [
-              Text(
-                'Your Score: 220',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                '27th',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          // Top 3 Podium
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _buildPodiumUser(
-                  rank: '2nd',
-                  username: '@Username',
-                  points: '390 Points',
-                  avatarSize: 56,
-                  ringColor: const Color(0xFFE7B6A8),
-                  badgeColor: const Color(0xFFE7B6A8),
-                  badgeTextColor: Colors.black87,
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 48,
-                      height: 36,
-                      child: CustomPaint(painter: _CrownPainter()),
-                    ),
-                    const SizedBox(height: 2),
-                    _buildPodiumUser(
-                      rank: '1st',
-                      username: '@alikhan',
-                      points: '400 Points',
-                      avatarSize: 82,
-                      ringColor: AppColors.primaryBlue,
-                      badgeColor: AppColors.primaryBlue,
-                      badgeTextColor: Colors.white,
-                      isFirst: true,
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: _buildPodiumUser(
-                  rank: '3rd',
-                  username: '@Username',
-                  points: '370 Points',
-                  avatarSize: 56,
-                  ringColor: const Color(0xFFC8CEB2),
-                  badgeColor: const Color(0xFFC8CEB2),
-                  badgeTextColor: Colors.black87,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 22),
-
-          // 4th - 7th Leaderboard List
-          ..._leaderboardEntries.map((entry) {
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF18181A),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.04),
-                ),
-              ),
-              child: Row(
+              // Score & Current Rank Row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      entry['rank']!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  ClipOval(
-                    child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: Image.asset(
-                        'assets/images/avatars/profile.png',
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      entry['username']!,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                      ),
+                  Text(
+                    'Your Score: ${lb.currentUserScore}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
-                    entry['points']!,
+                    lb.currentUserRank,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
               ),
-            );
-          }),
-        ],
-      ),
+
+              const SizedBox(height: 18),
+
+              // Top 3 Podium
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: _buildPodiumUser(
+                      rank: second?.rankLabel ?? '2nd',
+                      username: second?.username ?? '@Username',
+                      points: second?.pointsLabel ?? '0 Points',
+                      photoUrl: second?.photoUrl,
+                      isCurrentUser: second?.isCurrentUser ?? false,
+                      avatarSize: 56,
+                      ringColor: const Color(0xFFE7B6A8),
+                      badgeColor: const Color(0xFFE7B6A8),
+                      badgeTextColor: Colors.black87,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: 48,
+                          height: 36,
+                          child: CustomPaint(painter: _CrownPainter()),
+                        ),
+                        const SizedBox(height: 2),
+                        _buildPodiumUser(
+                          rank: first?.rankLabel ?? '1st',
+                          username: first?.username ?? '@alikhan',
+                          points: first?.pointsLabel ?? '0 Points',
+                          photoUrl: first?.photoUrl,
+                          isCurrentUser: first?.isCurrentUser ?? false,
+                          avatarSize: 82,
+                          ringColor: AppColors.primaryBlue,
+                          badgeColor: AppColors.primaryBlue,
+                          badgeTextColor: Colors.white,
+                          isFirst: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildPodiumUser(
+                      rank: third?.rankLabel ?? '3rd',
+                      username: third?.username ?? '@Username',
+                      points: third?.pointsLabel ?? '0 Points',
+                      photoUrl: third?.photoUrl,
+                      isCurrentUser: third?.isCurrentUser ?? false,
+                      avatarSize: 56,
+                      ringColor: const Color(0xFFC8CEB2),
+                      badgeColor: const Color(0xFFC8CEB2),
+                      badgeTextColor: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 22),
+
+              // 4th+ Leaderboard List
+              ...rest.map((entry) {
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: entry.isCurrentUser
+                        ? const Color(0xFF162230)
+                        : const Color(0xFF18181A),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: entry.isCurrentUser
+                          ? AppColors.primaryBlue.withValues(alpha: 0.6)
+                          : Colors.white.withValues(alpha: 0.04),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          entry.rankLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      ClipOval(
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: UserAvatar(
+                            photoUrl: entry.photoUrl,
+                            useCurrentUserFallback: entry.isCurrentUser,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          entry.username,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        entry.pointsLabel,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -292,6 +289,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
     required String rank,
     required String username,
     required String points,
+    String? photoUrl,
+    bool isCurrentUser = false,
     required double avatarSize,
     required Color ringColor,
     required Color badgeColor,
@@ -313,9 +312,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 border: Border.all(color: ringColor, width: isFirst ? 2.5 : 2),
               ),
               child: ClipOval(
-                child: Image.asset(
-                  'assets/images/avatars/profile.png',
-                  fit: BoxFit.cover,
+                child: UserAvatar(
+                  photoUrl: photoUrl,
+                  useCurrentUserFallback: isCurrentUser,
                 ),
               ),
             ),
@@ -381,89 +380,100 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
         const SizedBox(height: 14),
         Expanded(
-          child: ListView.separated(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 16),
-            itemCount: _challenges.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 14),
-            itemBuilder: (context, index) {
-              final item = _challenges[index];
-              return GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ChallengeDetailScreen(),
+          child: StreamBuilder<List<ChallengeItem>>(
+            stream: CommunityService.instance.watchChallenges(),
+            builder: (context, snapshot) {
+              final challenges =
+                  snapshot.data ?? CommunityService.defaultChallenges;
+
+              return ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: 16),
+                itemCount: challenges.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 14),
+                itemBuilder: (context, index) {
+                  final item = challenges[index];
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ChallengeDetailScreen(
+                            title: item.title,
+                            challenge: item,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      height: 155,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppColors.cardColor,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            item.imagePath,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                          ),
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  const Color(0xFF1F1F21),
+                                  const Color(0xFF1F1F21).withValues(alpha: 0.78),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.0, 0.42, 0.85],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.cardTitle,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'Merriweather Sans',
+                                    height: 1.25,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  item.duration,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  item.minutes,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
-                child: Container(
-                  height: 155,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: AppColors.cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(
-                        item['image']!,
-                        fit: BoxFit.cover,
-                        alignment: Alignment.centerRight,
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              const Color(0xFF1F1F21),
-                              const Color(0xFF1F1F21).withValues(alpha: 0.78),
-                              Colors.transparent,
-                            ],
-                            stops: const [0.0, 0.42, 0.85],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item['title']!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Merriweather Sans',
-                                height: 1.25,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              item['duration']!,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 10,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              item['minutes']!,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               );
             },
           ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/subscription_service.dart';
 import 'subscription_details_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -47,8 +48,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return true;
   }
 
-  void _onContinue() {
+  Future<void> _onContinue() async {
     if (_isValidPayment()) {
+      final digits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+      try {
+        await SubscriptionService.instance.activateSubscription(
+          planName: widget.planName,
+          priceText: widget.priceText,
+          cardDigits: digits,
+        );
+      } catch (_) {}
+      if (!mounted) return;
       _showPaymentResultDialog(success: true);
     } else {
       _showPaymentResultDialog(success: false);

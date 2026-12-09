@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/home_firestore_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/user_avatar.dart';
 import '../notifications/screens/notification_screen.dart';
 import '../profile/screens/profile_screen.dart';
 import 'my_workouts/screens/workout_overview_screen.dart';
@@ -149,12 +150,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       border: Border.all(color: blueColor, width: 2),
                     ),
                     child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/avatars/profile.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(Icons.person, color: Colors.white);
-                        },
+                      child: UserAvatar(
+                        photoUrl: snapshot.data?.photoUrl,
                       ),
                     ),
                   ),
@@ -447,7 +444,15 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const WorkoutOverviewScreen(),
+                builder: (context) => WorkoutOverviewScreen(
+                  workoutId: workout.id,
+                  title: workout.title.replaceAll('\n', ' '),
+                  description: workout.description,
+                  bannerImage: workout.imageAsset,
+                  duration: '${workout.durationMinutes} Mints',
+                  exerciseCount: '${workout.exerciseCount} Exercise',
+                  exercises: workout.exercises,
+                ),
               ),
             );
           },

@@ -48,7 +48,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  void _handleContinue() {
+  Future<void> _handleContinue() async {
     if (currentStep == 0) {
       if (gender == null ||
           ageController.text.trim().isEmpty ||
@@ -78,7 +78,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (currentStep < 2) {
       setState(() => currentStep++);
     } else {
-      UserProfileService.instance.saveProfileSetup(
+      await UserProfileService.instance.saveProfileSetup(
         gender: gender!,
         age: int.parse(ageController.text.trim()),
         weight: double.parse(weightController.text.trim()),
@@ -88,6 +88,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         goal: selectedGoal!,
         activityLevel: activityLevel!,
       );
+      if (!mounted) return;
       _showMessage('Profile setup completed!');
       Navigator.pushAndRemoveUntil(
         context,

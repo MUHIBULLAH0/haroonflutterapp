@@ -1,14 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import '../../features/member/my_workouts/models/workout_model.dart';
+import 'community_service.dart';
+import 'notification_service.dart';
+import 'workout_service.dart';
 
 class HomeUserData {
   final String displayName;
   final int progressPercent;
+  final String? photoUrl;
 
   const HomeUserData({
     required this.displayName,
     required this.progressPercent,
+    this.photoUrl,
   });
 }
 
@@ -35,16 +41,22 @@ class DailyStatsData {
 }
 
 class FeaturedWorkoutData {
+  final String id;
   final String title;
+  final String description;
   final int exerciseCount;
   final int durationMinutes;
   final String imageAsset;
+  final List<WorkoutExercise>? exercises;
 
   const FeaturedWorkoutData({
+    this.id = 'flexibility_recovery',
     required this.title,
+    this.description = WorkoutSessionData.sessionDescription,
     required this.exerciseCount,
     required this.durationMinutes,
     required this.imageAsset,
+    this.exercises,
   });
 }
 
@@ -84,18 +96,29 @@ class HomeFirestoreService {
 
     final userRef = _db.collection('users').doc(user.uid);
     final userSnap = await userRef.get();
+    final authPhoto = user.photoURL?.trim() ?? '';
     if (!userSnap.exists) {
       await userRef.set({
+        'uid': user.uid,
         'displayName': user.displayName?.trim().isNotEmpty == true
             ? user.displayName!.trim()
             : 'Member',
         'email': user.email ?? '',
+        if (authPhoto.isNotEmpty) 'photoUrl': authPhoto,
         'progressPercent': 45,
         'completedWorkouts': 0,
         'steps': 0,
         'calories': 0,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+    } else if (authPhoto.isNotEmpty) {
+      final existingPhoto = (userSnap.data()?['photoUrl'] as String?)?.trim() ?? '';
+      if (existingPhoto.isEmpty) {
+        await userRef.set({
+          'photoUrl': authPhoto,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
     }
 
     final todayKey = formatDateKey(DateTime.now());
@@ -110,6 +133,13 @@ class HomeFirestoreService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }
+
+    // Seed catalog, community leaderboard/challenges, and default notifications
+    await Future.wait([
+      WorkoutService.instance.ensureWorkoutsSeeded(),
+      CommunityService.instance.ensureCommunitySeeded(),
+      NotificationService.instance.ensureDefaultNotifications(),
+    ]);
   }
 
   Stream<HomeUserData> watchUserSummary() {
@@ -117,10 +147,15 @@ class HomeFirestoreService {
     final fallbackName = (user?.displayName?.trim().isNotEmpty == true)
         ? user!.displayName!.trim()
         : 'Ali Khan';
+    final authPhoto = user?.photoURL?.trim();
 
     if (!_isFirebaseReady || user == null) {
       return Stream.value(
-        HomeUserData(displayName: fallbackName, progressPercent: 45),
+        HomeUserData(
+          displayName: fallbackName,
+          progressPercent: 45,
+          photoUrl: authPhoto,
+        ),
       );
     }
 
@@ -128,9 +163,16 @@ class HomeFirestoreService {
       final data = snap.data();
       final name = (data?['displayName'] as String?)?.trim();
       final progress = (data?['progressPercent'] as num?)?.toInt() ?? 45;
+      final storedPhoto =
+          ((data?['photoUrl'] as String?) ?? (data?['photoURL'] as String?))
+              ?.trim();
+      final effectivePhoto =
+          (storedPhoto != null && storedPhoto.isNotEmpty) ? storedPhoto : authPhoto;
+
       return HomeUserData(
         displayName: (name != null && name.isNotEmpty) ? name : fallbackName,
         progressPercent: progress.clamp(0, 100),
+        photoUrl: effectivePhoto,
       );
     });
   }
@@ -180,17 +222,16 @@ class HomeFirestoreService {
         .snapshots()
         .map((snap) {
           if (snap.docs.isEmpty) return defaultWorkout;
-          final data = snap.docs.first.data();
+          final doc = snap.docs.first;
+          final plan = WorkoutPlan.fromDoc(doc.id, doc.data());
           return FeaturedWorkoutData(
-            title: (data['title'] as String?) ?? defaultWorkout.title,
-            exerciseCount:
-                (data['exerciseCount'] as num?)?.toInt() ??
-                defaultWorkout.exerciseCount,
-            durationMinutes:
-                (data['durationMinutes'] as num?)?.toInt() ??
-                defaultWorkout.durationMinutes,
-            imageAsset:
-                (data['imageAsset'] as String?) ?? defaultWorkout.imageAsset,
+            id: plan.id,
+            title: plan.title,
+            description: plan.description,
+            exerciseCount: plan.exerciseCount,
+            durationMinutes: plan.durationMinutes,
+            imageAsset: plan.imagePath,
+            exercises: plan.exercises,
           );
         });
   }

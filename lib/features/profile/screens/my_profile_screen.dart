@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/user_profile_service.dart';
+import '../../../core/widgets/user_avatar.dart';
 
 class MyProfileData {
   String username;
@@ -68,14 +70,29 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     super.dispose();
   }
 
-  void _saveProfile() {
-    setState(() {
-      isEditing = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated successfully')),
-    );
+  Future<void> _saveProfile() async {
+    try {
+      await UserProfileService.instance.updateProfile(
+        username: usernameController.text,
+        email: emailController.text,
+        gender: genderController.text,
+        ageText: ageController.text,
+        weightText: weightController.text,
+        heightText: heightController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        isEditing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update profile: $e')),
+      );
+    }
   }
 
   void _navigateBack() {
@@ -331,17 +348,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   color: AppColors.background,
                 ),
                 padding: const EdgeInsets.all(2),
-                child: ClipOval(
-                  child: Image.asset(
-                    'assets/images/avatars/profile.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const CircleAvatar(
-                        backgroundColor: AppColors.cardSecondary,
-                        child: Icon(Icons.person, color: Colors.white),
-                      );
-                    },
-                  ),
+                child: const ClipOval(
+                  child: UserAvatar(),
                 ),
               ),
               if (isEditing)

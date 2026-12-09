@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/progress_service.dart';
 
 class ProgressScreen extends StatefulWidget {
   final String title;
@@ -25,30 +26,37 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 10),
+        child: StreamBuilder<ProgressSummaryData>(
+          stream: ProgressService.instance.watchProgressSummary(),
+          builder: (context, snapshot) {
+            final summary = snapshot.data ?? ProgressSummaryData.fallback();
 
-              // 1. Header with Back Button and Title
-              buildHeader(context),
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 10),
 
-              const SizedBox(height: 20),
+                  // 1. Header with Back Button and Title
+                  buildHeader(context),
 
-              // 2. Top Statistics Section (Completed Workouts, Steps, Calories)
-              buildStatisticsRow(),
+                  const SizedBox(height: 20),
 
-              const SizedBox(height: 20),
+                  // 2. Top Statistics Section (Completed Workouts, Steps, Calories)
+                  buildStatisticsRow(summary),
 
-              // 3. Progress Chart Card
-              buildProgressChartCard(),
+                  const SizedBox(height: 20),
 
-              const SizedBox(height: 20),
-            ],
-          ),
+                  // 3. Progress Chart Card
+                  buildProgressChartCard(summary),
+
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -92,7 +100,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   // Top Statistics Row
-  Widget buildStatisticsRow() {
+  Widget buildStatisticsRow(ProgressSummaryData summary) {
     return SizedBox(
       height: 135,
       child: Row(
@@ -114,25 +122,25 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       ? Border.all(color: blueColor, width: 2)
                       : null,
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.fitness_center,
                       color: Colors.white,
                       size: 28,
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
-                      '24',
-                      style: TextStyle(
+                      '${summary.completedWorkouts}',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Text(
+                    const SizedBox(height: 4),
+                    const Text(
                       'Completed\nworkouts',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -157,7 +165,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 Expanded(
                   child: buildSmallStatCard(
                     icon: Icons.directions_walk,
-                    value: '12.9k',
+                    value: summary.formattedSteps,
                     label: 'Steps',
                     showBorder: _selectedStatIndex == 1,
                     onTap: () {
@@ -172,7 +180,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 Expanded(
                   child: buildSmallStatCard(
                     icon: Icons.local_fire_department,
-                    value: '789 Kcal',
+                    value: summary.formattedCalories,
                     label: 'Calories',
                     showBorder: _selectedStatIndex == 2,
                     onTap: () {
@@ -239,16 +247,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   // Bottom Progress Chart Card
-  Widget buildProgressChartCard() {
-    final List<String> days = [
-      '06\nMon',
-      '07\nTue',
-      '08\nTue',
-      '09\nTue',
-      '10\nTue',
-      '11\nTue',
-      '12\nTue',
-    ];
+  Widget buildProgressChartCard(ProgressSummaryData summary) {
+    final days = summary.weeklyPoints.map((p) => p.chartLabel).toList();
+    final ratios = summary.weeklyPoints.map((p) => p.ratio).toList();
 
     return Container(
       width: double.infinity,
@@ -264,11 +265,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Progress and 88%
+          // Header: Progress and percentage
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text(
+            children: [
+              const Text(
                 'Progress',
                 style: TextStyle(
                   color: Colors.white,
@@ -277,8 +278,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 ),
               ),
               Text(
-                '88%',
-                style: TextStyle(
+                '${summary.progressPercent}%',
+                style: const TextStyle(
                   color: blueColor,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
@@ -316,7 +317,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 child: SizedBox(
                   height: 130,
                   child: CustomPaint(
-                    painter: SimpleWaveChartPainter(lineColor: blueColor),
+                    painter: SimpleWaveChartPainter(
+                      lineColor: blueColor,
+                      ratios: ratios,
+                    ),
                   ),
                 ),
               ),
@@ -352,8 +356,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
 // Simple and clean custom painter to draw the wavy progress curve
 class SimpleWaveChartPainter extends CustomPainter {
   final Color lineColor;
+  final List<double> ratios;
 
-  SimpleWaveChartPainter({required this.lineColor});
+  SimpleWaveChartPainter({
+    required this.lineColor,
+    required this.ratios,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -375,17 +383,16 @@ class SimpleWaveChartPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
 
-    // 3. Smooth multi-peak cubic wave curve matching the Figma Track Progress chart
-    final points = <Offset>[
-      Offset(0, size.height * 0.88),
-      Offset(size.width * 0.14, size.height * 0.28),
-      Offset(size.width * 0.29, size.height * 0.78),
-      Offset(size.width * 0.44, size.height * 0.36),
-      Offset(size.width * 0.60, size.height * 0.72),
-      Offset(size.width * 0.74, size.height * 0.20),
-      Offset(size.width * 0.88, size.height * 0.06),
-      Offset(size.width, size.height * 0.38),
-    ];
+    // 3. Smooth multi-peak cubic wave curve from 7-day progress ratios
+    final safeRatios = ratios.isNotEmpty
+        ? ratios
+        : const [0.15, 0.70, 0.25, 0.62, 0.30, 0.78, 0.88];
+    final count = safeRatios.length;
+    final points = List.generate(count, (i) {
+      final x = count == 1 ? size.width / 2 : (size.width * i) / (count - 1);
+      final y = size.height * (1.0 - safeRatios[i].clamp(0.05, 0.96));
+      return Offset(x, y);
+    });
 
     final Path path = Path()..moveTo(points.first.dx, points.first.dy);
     for (int i = 0; i < points.length - 1; i++) {
@@ -414,5 +421,6 @@ class SimpleWaveChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant SimpleWaveChartPainter oldDelegate) =>
+      oldDelegate.ratios != ratios || oldDelegate.lineColor != lineColor;
 }

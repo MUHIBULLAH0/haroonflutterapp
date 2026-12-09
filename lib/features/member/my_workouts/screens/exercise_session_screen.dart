@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/services/community_service.dart';
+import '../../../../core/services/workout_service.dart';
 import '../../../community/screens/community_screen.dart';
 import '../models/workout_model.dart';
 import '../widgets/exercise_timer_widget.dart';
@@ -10,6 +12,12 @@ class ExerciseSessionScreen extends StatefulWidget {
   final List<WorkoutExercise>? exercises;
   final String? headerTitle;
   final String? completionTitle;
+  final String? workoutId;
+  final String? workoutTitle;
+  final String? challengeId;
+  final String? challengeTitle;
+  final int? challengeDayNumber;
+  final int pointsEarned;
 
   const ExerciseSessionScreen({
     super.key,
@@ -17,6 +25,12 @@ class ExerciseSessionScreen extends StatefulWidget {
     this.exercises,
     this.headerTitle,
     this.completionTitle,
+    this.workoutId,
+    this.workoutTitle,
+    this.challengeId,
+    this.challengeTitle,
+    this.challengeDayNumber,
+    this.pointsEarned = 30,
   });
 
   @override
@@ -30,6 +44,7 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   int elapsedSeconds = 24; // starting at 00:24 as depicted in mockup
   late int totalSeconds;
   bool isRunning = true;
+  bool _hasRecordedCompletion = false;
   Timer? timer;
 
   @override
@@ -77,6 +92,14 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   }
 
   void _nextExercise() {
+    if (widget.workoutId != null && widget.workoutId!.isNotEmpty) {
+      WorkoutService.instance.updateExerciseProgress(
+        workoutId: widget.workoutId!,
+        exerciseId: exercises[currentIndex].id,
+        progress: 1.0,
+      );
+    }
+
     if (currentIndex < exercises.length - 1) {
       setState(() {
         currentIndex++;
@@ -94,6 +117,25 @@ class _ExerciseSessionScreenState extends State<ExerciseSessionScreen> {
   }
 
   void _onWorkoutFinished() {
+    if (!_hasRecordedCompletion) {
+      _hasRecordedCompletion = true;
+      if (widget.challengeId != null && widget.challengeDayNumber != null) {
+        CommunityService.instance.completeChallengeDay(
+          challengeId: widget.challengeId!,
+          challengeTitle: widget.challengeTitle ?? 'Challenge',
+          dayNumber: widget.challengeDayNumber!,
+          pointsEarned: widget.pointsEarned,
+        );
+      } else {
+        WorkoutService.instance.completeWorkoutSession(
+          workoutId: widget.workoutId,
+          workoutTitle: widget.workoutTitle,
+          exerciseIds: exercises.map((e) => e.id).toList(),
+          pointsEarned: widget.pointsEarned,
+        );
+      }
+    }
+
     WorkoutCompletionDialog.show(
       context,
       title: widget.completionTitle ??

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/workout_service.dart';
 import '../models/workout_model.dart';
 import '../widgets/workout_item_card.dart';
 import 'exercise_session_screen.dart';
 
 class WorkoutOverviewScreen extends StatelessWidget {
+  final String? workoutId;
   final String title;
   final String description;
   final String bannerImage;
@@ -15,6 +17,7 @@ class WorkoutOverviewScreen extends StatelessWidget {
 
   const WorkoutOverviewScreen({
     super.key,
+    this.workoutId,
     this.title = WorkoutSessionData.sessionTitle,
     this.description = WorkoutSessionData.sessionDescription,
     this.bannerImage = WorkoutSessionData.bannerImage,
@@ -161,24 +164,56 @@ class WorkoutOverviewScreen extends StatelessWidget {
 
                     const SizedBox(height: 12),
 
-                    // Exercises list
-                    ...exerciseList.map((exercise) {
-                      return WorkoutItemCard(
-                        exercise: exercise,
-                        onTap: () {
-                          final initialIndex = exerciseList.indexOf(exercise);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ExerciseSessionScreen(
-                                initialExerciseIndex: initialIndex,
-                                exercises: exerciseList,
-                              ),
-                            ),
+                    // Exercises list (with live Firestore user progress)
+                    StreamBuilder<Map<String, double>>(
+                      stream: WorkoutService.instance
+                          .watchWorkoutProgress(workoutId ?? ''),
+                      builder: (context, snapshot) {
+                        final progressMap = snapshot.data ?? const {};
+                        final mergedExercises = exerciseList.map((ex) {
+                          final savedProgress = progressMap['${ex.id}'];
+                          if (savedProgress == null) return ex;
+                          return WorkoutExercise(
+                            id: ex.id,
+                            stepNumber: ex.stepNumber,
+                            totalSteps: ex.totalSteps,
+                            title: ex.title,
+                            description: ex.description,
+                            durationText: ex.durationText,
+                            totalDurationSeconds: ex.totalDurationSeconds,
+                            progress: savedProgress,
+                            imagePath: ex.imagePath,
+                            thumbnailPath: ex.thumbnailPath,
+                            bottomCardColor: ex.bottomCardColor,
+                            textColor: ex.textColor,
+                            subtitleColor: ex.subtitleColor,
                           );
-                        },
-                      );
-                    }),
+                        }).toList();
+
+                        return Column(
+                          children: mergedExercises.map((exercise) {
+                            return WorkoutItemCard(
+                              exercise: exercise,
+                              onTap: () {
+                                final initialIndex =
+                                    mergedExercises.indexOf(exercise);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => ExerciseSessionScreen(
+                                      initialExerciseIndex: initialIndex,
+                                      exercises: mergedExercises,
+                                      workoutId: workoutId,
+                                      workoutTitle: title,
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

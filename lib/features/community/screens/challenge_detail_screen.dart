@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../member/my_workouts/models/workout_model.dart';
+import '../../../core/services/community_service.dart';
 import '../../member/my_workouts/screens/exercise_session_screen.dart';
 
 class ChallengeDetailScreen extends StatelessWidget {
   final String title;
+  final ChallengeItem? challenge;
 
   const ChallengeDetailScreen({
     super.key,
     this.title = 'Squat 100 a Day',
+    this.challenge,
   });
 
   @override
   Widget build(BuildContext context) {
-    final days = const [
-      {'title': 'Day 01', 'duration': '28 Mints', 'progress': 1.0},
-      {'title': 'Day 02', 'duration': '28 Mints', 'progress': 1.0},
-      {'title': 'Day 03', 'duration': '28 Mints', 'progress': 0.06},
-    ];
+    final activeChallenge =
+        challenge ?? CommunityService.defaultChallenges.first;
+    final displayTitle =
+        challenge != null ? activeChallenge.title : title;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -83,7 +84,7 @@ class ChallengeDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      displayTitle,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 19,
@@ -92,11 +93,9 @@ class ChallengeDetailScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Take on the Squat 100 challenge and boost your lower body '
-                      'power. Commit to 100 squats every day for 2 weeks to build '
-                      'strength, improve endurance, and feel the burn!',
-                      style: TextStyle(
+                    Text(
+                      activeChallenge.description,
+                      style: const TextStyle(
                         color: Color(0xFFB5B5B5),
                         fontSize: 10.5,
                         height: 1.45,
@@ -109,11 +108,13 @@ class ChallengeDetailScreen extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _buildInfoChip(Icons.timer_outlined, '34 Mints'),
-                        _buildInfoChip(Icons.hourglass_bottom, '02 weeks'),
+                        _buildInfoChip(
+                            Icons.timer_outlined, activeChallenge.minutes),
+                        _buildInfoChip(
+                            Icons.hourglass_bottom, activeChallenge.duration),
                         _buildInfoChip(
                           Icons.emoji_events_outlined,
-                          '400 Points',
+                          activeChallenge.totalPointsText,
                         ),
                       ],
                     ),
@@ -131,142 +132,119 @@ class ChallengeDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    ...days.map((day) {
-                      final dayTitle = day['title'] as String;
-                      final duration = day['duration'] as String;
-                      final progress = day['progress'] as double;
+                    StreamBuilder<Map<String, double>>(
+                      stream: CommunityService.instance
+                          .watchChallengeProgress(activeChallenge.id),
+                      builder: (context, snapshot) {
+                        final progressMap = snapshot.data ?? const {};
 
-                      return GestureDetector(
-                        onTap: () {
-                          const challengeExercises = [
-                            WorkoutExercise(
-                              id: 1,
-                              stepNumber: 1,
-                              title: 'Global Squat',
-                              description:
-                                  'Builds leg and core strength with a held weight',
-                              imagePath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              thumbnailPath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              textColor: Colors.black,
-                              subtitleColor: Color(0xFF1A1A1A),
-                            ),
-                            WorkoutExercise(
-                              id: 2,
-                              stepNumber: 2,
-                              title: 'Pulse Squat',
-                              description:
-                                  'Keeps tension in quads and glutes for deeper endurance',
-                              imagePath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              thumbnailPath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              textColor: Colors.black,
-                              subtitleColor: Color(0xFF1A1A1A),
-                            ),
-                            WorkoutExercise(
-                              id: 3,
-                              stepNumber: 3,
-                              title: 'Jump Squat',
-                              description:
-                                  'Builds explosive lower-body power and stamina',
-                              imagePath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              thumbnailPath:
-                                  'assets/images/workouts/squat_challenge.jpg',
-                              textColor: Colors.black,
-                              subtitleColor: Color(0xFF1A1A1A),
-                            ),
-                          ];
+                        return Column(
+                          children: activeChallenge.days.map((day) {
+                            final dayTitle = day.title;
+                            final duration = day.duration;
+                            final progress =
+                                progressMap['${day.dayNumber}'] ??
+                                    day.defaultProgress;
 
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ExerciseSessionScreen(
-                                exercises: challengeExercises,
-                                headerTitle: dayTitle,
-                                completionTitle:
-                                    "Congratulation You've earned 40 points for completing your workout!",
-                              ),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1A1A1C),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.05),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: SizedBox(
-                                  width: 44,
-                                  height: 44,
-                                  child: Image.asset(
-                                    'assets/images/workouts/squat_challenge.jpg',
-                                    fit: BoxFit.cover,
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => ExerciseSessionScreen(
+                                      exercises: activeChallenge.exercises,
+                                      headerTitle: dayTitle,
+                                      challengeId: activeChallenge.id,
+                                      challengeTitle: displayTitle,
+                                      challengeDayNumber: day.dayNumber,
+                                      pointsEarned: activeChallenge.pointsPerDay,
+                                      completionTitle:
+                                          "Congratulation You've earned ${activeChallenge.pointsPerDay} points for completing your workout!",
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1A1A1C),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.05),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Text(
-                                      dayTitle,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      duration,
-                                      style: const TextStyle(
-                                        color: Color(0xFF9E9E9E),
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
                                     ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: progress,
-                                        minHeight: 3,
-                                        backgroundColor: Colors.white
-                                            .withValues(alpha: 0.12),
-                                        valueColor:
-                                            const AlwaysStoppedAnimation<Color>(
-                                          AppColors.primaryBlue,
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 44,
+                                        child: Image.asset(
+                                          activeChallenge.imagePath,
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            dayTitle,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            duration,
+                                            style: const TextStyle(
+                                              color: Color(0xFF9E9E9E),
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                            child: LinearProgressIndicator(
+                                              value: progress,
+                                              minHeight: 3,
+                                              backgroundColor: Colors.white
+                                                  .withValues(alpha: 0.12),
+                                              valueColor:
+                                                  const AlwaysStoppedAnimation<
+                                                      Color>(
+                                                AppColors.primaryBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      color: Colors.white70,
+                                      size: 20,
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: Colors.white70,
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

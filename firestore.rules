@@ -4,46 +4,18 @@ rules_version = '2';
 // Assumed Data Model
 // ===============================================================
 //
-// This security rules file assumes the following data structures
-// for the PureMove Gym App (puremove-gym-app-9b41a):
+// Security rules for PureMove Gym App (puremove-gym-app-9b41a):
 //
-// Collection: users
-// Document ID: {userId} (matches Firebase Auth UID)
-// Fields:
-//   - uid: string (optional, <= 128 chars, must match auth.uid, immutable)
-//   - displayName: string (optional, 0..100 chars)
-//   - email: string (optional, <= 254 chars, empty or valid email format)
-//   - photoUrl: string (optional, 0..500 chars)
-//   - photoURL: string (optional, 0..500 chars)
-//   - gender: string (optional, 1..30 chars)
-//   - age: int (optional, 0..150)
-//   - weight: number (int or float, optional, 0..1000)
-//   - weightUnit: string (optional, 1..10 chars)
-//   - height: number (int or float, optional, 0..300)
-//   - heightUnit: string (optional, 1..10 chars)
-//   - goal: string (optional, 1..100 chars)
-//   - activityLevel: string (optional, 1..50 chars)
-//   - profileCompleted: bool (optional)
-//   - completedWorkouts: int (optional, 0..1000000)
-//   - steps: int (optional, 0..10000000)
-//   - calories: int (optional, 0..10000000)
-//   - progressPercent: int (optional, 0..100)
-//   - createdAt: timestamp (optional, immutable once set)
-//   - updatedAt: timestamp (optional)
-//
-// Subcollection: users/{userId}/daily_stats
-// Document ID: {dateKey} (YYYY-MM-DD)
-// Fields:
-//   - date: string (optional, YYYY-MM-DD)
-//   - completedWorkouts: int (optional, 0..1000000)
-//   - steps: int (optional, 0..10000000)
-//   - calories: int (optional, 0..10000000)
-//   - createdAt: timestamp (optional, immutable once set)
-//   - updatedAt: timestamp (optional)
-//
-// Collection: workouts
-// Document ID: {workoutId}
-// Access: Read-only for authenticated users; managed server-side / admin-seeded.
+// - users/{userId}
+//   - users/{userId}/daily_stats/{dateKey}
+//   - users/{userId}/workout_progress/{workoutId}
+//   - users/{userId}/challenge_progress/{challengeId}
+//   - users/{userId}/notifications/{notificationId}
+//   - users/{userId}/subscription/{docId}
+//   - users/{userId}/invoices/{invoiceId}
+// - workouts/{workoutId}
+// - challenges/{challengeId}
+// - leaderboard/{entryId}
 //
 // ===============================================================
 
@@ -54,53 +26,44 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Check if the authenticated user owns the document path
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Verify UID hasn't been tampered with on create
     function uidUnchanged() {
       return !('uid' in request.resource.data) ||
         request.resource.data.uid == request.auth.uid;
     }
 
-    // Ensure uid field is not modified on update
     function uidNotModified() {
       return !('uid' in request.resource.data) ||
         (!('uid' in resource.data) && request.resource.data.uid == request.auth.uid) ||
         request.resource.data.uid == resource.data.uid;
     }
 
-    // Validate that the document contains only the allowed fields
     function hasOnlyAllowedFields(fields) {
       return request.resource.data.keys().hasOnly(fields);
     }
 
-    // Validate that immutable fields haven't changed on update
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    // Validate email format
     function isValidEmail(email) {
       return email is string &&
         email.size() <= 254 &&
         email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
-    // Validate YYYY-MM-DD date key format
     function isValidDateKey(dateStr) {
       return dateStr is string &&
         dateStr.matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$");
     }
 
-    // Validate optional string (if present, must be string within length bounds)
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) ||
         (data[field] is string &&
@@ -108,7 +71,6 @@ service cloud.firestore {
          data[field].size() <= maxLen);
     }
 
-    // Validate optional non-negative integer within upper bound
     function isValidOptionalNonNegInt(data, field, maxVal) {
       return !(field in data) ||
         (data[field] is int &&
@@ -116,7 +78,6 @@ service cloud.firestore {
          data[field] <= maxVal);
     }
 
-    // Validate optional non-negative number (int or float) within upper bound
     function isValidOptionalNonNegNumber(data, field, maxVal) {
       return !(field in data) ||
         ((data[field] is int || data[field] is float) &&
@@ -124,29 +85,29 @@ service cloud.firestore {
          data[field] <= maxVal);
     }
 
-    // Validate optional boolean
     function isValidOptionalBool(data, field) {
       return !(field in data) || data[field] is bool;
     }
 
-    // Validate optional timestamp
     function isValidOptionalTimestamp(data, field) {
       return !(field in data) || data[field] is timestamp;
     }
 
     // ===============================================================
-    // Domain Validators (Used in BOTH create and update)
+    // Domain Validators
     // ===============================================================
 
     function isValidUser(data) {
       return hasOnlyAllowedFields([
-          'uid', 'displayName', 'email', 'photoUrl', 'photoURL',
+          'uid', 'username', 'displayName', 'email', 'photoUrl', 'photoURL',
           'gender', 'age', 'weight', 'weightUnit', 'height', 'heightUnit',
           'goal', 'activityLevel', 'profileCompleted',
-          'completedWorkouts', 'steps', 'calories', 'progressPercent',
+          'completedWorkouts', 'steps', 'calories', 'progressPercent', 'points',
+          'subscriptionActive', 'subscriptionPlan',
           'createdAt', 'updatedAt'
         ]) &&
         (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+        isValidOptionalString(data, 'username', 0, 100) &&
         isValidOptionalString(data, 'displayName', 0, 100) &&
         (!('email' in data) || (data.email is string && (data.email.size() == 0 || isValidEmail(data.email)))) &&
         isValidOptionalString(data, 'photoUrl', 0, 500) &&
@@ -164,6 +125,9 @@ service cloud.firestore {
         isValidOptionalNonNegInt(data, 'steps', 10000000) &&
         isValidOptionalNonNegInt(data, 'calories', 10000000) &&
         isValidOptionalNonNegInt(data, 'progressPercent', 100) &&
+        isValidOptionalNonNegInt(data, 'points', 10000000) &&
+        isValidOptionalBool(data, 'subscriptionActive') &&
+        isValidOptionalString(data, 'subscriptionPlan', 1, 50) &&
         isValidOptionalTimestamp(data, 'createdAt') &&
         isValidOptionalTimestamp(data, 'updatedAt');
     }
@@ -181,11 +145,75 @@ service cloud.firestore {
         isValidOptionalTimestamp(data, 'updatedAt');
     }
 
+    function isValidWorkoutProgress(data) {
+      return hasOnlyAllowedFields([
+          'workoutId', 'completed', 'completedCount', 'exerciseProgress', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'workoutId', 1, 128) &&
+        isValidOptionalBool(data, 'completed') &&
+        isValidOptionalNonNegInt(data, 'completedCount', 1000000) &&
+        (!('exerciseProgress' in data) || data.exerciseProgress is map) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidChallengeProgress(data) {
+      return hasOnlyAllowedFields([
+          'challengeId', 'dayProgress', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'challengeId', 1, 128) &&
+        (!('dayProgress' in data) || data.dayProgress is map) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields([
+          'prefix', 'message', 'isRead', 'type', 'createdAt'
+        ]) &&
+        isValidOptionalString(data, 'prefix', 1, 120) &&
+        isValidOptionalString(data, 'message', 0, 500) &&
+        isValidOptionalBool(data, 'isRead') &&
+        isValidOptionalString(data, 'type', 1, 50) &&
+        isValidOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidSubscription(data) {
+      return hasOnlyAllowedFields([
+          'status', 'planName', 'price', 'paymentMethod',
+          'startDate', 'endDate', 'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'status', 1, 30) &&
+        isValidOptionalString(data, 'planName', 1, 50) &&
+        isValidOptionalString(data, 'price', 1, 30) &&
+        isValidOptionalString(data, 'paymentMethod', 1, 60) &&
+        isValidOptionalTimestamp(data, 'startDate') &&
+        isValidOptionalTimestamp(data, 'endDate') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidInvoice(data) {
+      return hasOnlyAllowedFields([
+          'planName', 'amount', 'dateText', 'paymentMethod', 'createdAt'
+        ]) &&
+        isValidOptionalString(data, 'planName', 1, 50) &&
+        isValidOptionalString(data, 'amount', 1, 30) &&
+        isValidOptionalString(data, 'dateText', 1, 40) &&
+        isValidOptionalString(data, 'paymentMethod', 1, 60) &&
+        isValidOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return hasOnlyAllowedFields(['uid', 'username', 'photoUrl', 'points', 'updatedAt']) &&
+        isValidOptionalString(data, 'uid', 1, 128) &&
+        isValidOptionalString(data, 'username', 1, 100) &&
+        isValidOptionalString(data, 'photoUrl', 0, 500) &&
+        isValidOptionalNonNegInt(data, 'points', 10000000) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
-    // User profile documents (contain PII such as email -> owner-only access)
     match /users/{userId} {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) &&
@@ -197,7 +225,6 @@ service cloud.firestore {
         isValidUser(request.resource.data);
       allow delete: if false;
 
-      // Daily workout/activity statistics keyed by YYYY-MM-DD
       match /daily_stats/{dateKey} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) &&
@@ -209,12 +236,65 @@ service cloud.firestore {
           isValidDailyStats(request.resource.data);
         allow delete: if false;
       }
+
+      match /workout_progress/{workoutId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidWorkoutProgress(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /challenge_progress/{challengeId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidChallengeProgress(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidNotification(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /subscription/{docId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          isValidSubscription(request.resource.data);
+        allow delete: if false;
+      }
+
+      match /invoices/{invoiceId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidInvoice(request.resource.data);
+        allow update, delete: if false;
+      }
     }
 
-    // Global workout catalog (authenticated read-only; seeded/managed by admin)
+    // Global workout catalog (authenticated read; initial seed-create only)
     match /workouts/{workoutId} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+
+    // Global community challenges (authenticated read; initial seed-create only)
+    match /challenges/{challengeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+
+    // Community leaderboard (authenticated read; owner write + initial seed)
+    match /leaderboard/{entryId} {
+      allow read: if isAuthenticated();
+      allow create: if (isOwner(entryId) || (isAuthenticated() && entryId.matches('^seed_.*'))) &&
+        isValidLeaderboardEntry(request.resource.data);
+      allow update: if isOwner(entryId) &&
+        isValidLeaderboardEntry(request.resource.data);
+      allow delete: if false;
     }
 
     // Default deny all other paths

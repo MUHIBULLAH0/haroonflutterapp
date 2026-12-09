@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/user_profile_service.dart';
 
 class EditGoalScreen extends StatefulWidget {
   final String initialGoal;
@@ -173,7 +174,11 @@ class _EditGoalScreenState extends State<EditGoalScreen> {
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    try {
+                      await UserProfileService.instance.updateGoal(selectedGoal);
+                    } catch (_) {}
+                    if (!context.mounted) return;
                     Navigator.pop(context, selectedGoal);
                   },
                   style: ElevatedButton.styleFrom(

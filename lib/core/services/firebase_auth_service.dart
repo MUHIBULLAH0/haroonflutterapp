@@ -1,10 +1,41 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 class FirebaseAuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  Future<void> _syncAuthProfileToFirestore(User? user) async {
+    if (user == null || Firebase.apps.isEmpty) return;
+    try {
+      final db = FirebaseFirestore.instance;
+      final photoUrl = user.photoURL?.trim() ?? '';
+      final displayName = user.displayName?.trim() ?? '';
+      final email = user.email?.trim() ?? '';
+      final payload = <String, dynamic>{
+        'uid': user.uid,
+        if (displayName.isNotEmpty) 'displayName': displayName,
+        if (email.isNotEmpty) 'email': email,
+        if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      await db
+          .collection('users')
+          .doc(user.uid)
+          .set(payload, SetOptions(merge: true));
+
+      if (photoUrl.isNotEmpty) {
+        await db.collection('leaderboard').doc(user.uid).set({
+          'uid': user.uid,
+          'photoUrl': photoUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } catch (_) {}
+  }
 
   // Stream of auth changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -21,7 +52,9 @@ class FirebaseAuthService {
         final GoogleAuthProvider googleProvider = GoogleAuthProvider();
         googleProvider.addScope('email');
         googleProvider.addScope('profile');
-        return await _auth.signInWithPopup(googleProvider);
+        final result = await _auth.signInWithPopup(googleProvider);
+        await _syncAuthProfileToFirestore(result.user);
+        return result;
       } else {
         final GoogleSignIn googleSignIn = GoogleSignIn(
           scopes: ['email', 'profile'],
@@ -48,7 +81,9 @@ class FirebaseAuthService {
             idToken: googleAuth.idToken,
           );
 
-          return await _auth.signInWithCredential(credential);
+          final result = await _auth.signInWithCredential(credential);
+          await _syncAuthProfileToFirestore(result.user);
+          return result;
         } catch (e) {
           // Clear any cached half-authenticated Google session so next retry works cleanly.
           try {
@@ -72,7 +107,9 @@ class FirebaseAuthService {
         final OAuthProvider appleProvider = OAuthProvider('apple.com');
         appleProvider.addScope('email');
         appleProvider.addScope('name');
-        return await _auth.signInWithPopup(appleProvider);
+        final result = await _auth.signInWithPopup(appleProvider);
+        await _syncAuthProfileToFirestore(result.user);
+        return result;
       } else {
         final rawNonce = generateNonce();
         final appleCredential = await SignInWithApple.getAppleIDCredential(
@@ -88,7 +125,9 @@ class FirebaseAuthService {
           rawNonce: rawNonce,
         );
 
-        return await _auth.signInWithCredential(credential);
+        final result = await _auth.signInWithCredential(credential);
+        await _syncAuthProfileToFirestore(result.user);
+        return result;
       }
     } catch (e) {
       debugPrint('Error signing in with Apple: $e');

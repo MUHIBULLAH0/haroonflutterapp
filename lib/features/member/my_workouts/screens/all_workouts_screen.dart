@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/workout_service.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
-import '../models/workout_model.dart';
 import 'workout_overview_screen.dart';
 
 class AllWorkoutsScreen extends StatefulWidget {
@@ -28,78 +28,10 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
   // Categories
   final List<String> categories = ['HIIT', 'Yoga', 'Strength'];
 
-  // Workout Data matching Figma exactly
-  final List<Map<String, String>> workouts = [
-    {
-      'title': 'Fat Burners',
-      'exercises': '12 Exercise',
-      'duration': '45 Mints',
-      'category': 'HIIT',
-      'image': 'assets/images/workouts/fat_burners.png',
-    },
-    {
-      'title': 'Blaze Burn',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'HIIT',
-      'image': 'assets/images/workouts/blaze_burn.png',
-    },
-    {
-      'title': 'Fire Up Fat Loss',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'HIIT',
-      'image': 'assets/images/workouts/fire_up_fat_loss.png',
-    },
-    {
-      'title': 'Flow & Flex',
-      'exercises': '12 Exercise',
-      'duration': '45 Mints',
-      'category': 'Yoga',
-      'image': 'assets/images/workouts/yoga_flow_and_flex.png',
-    },
-    {
-      'title': 'Zen Stretch',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'Yoga',
-      'image': 'assets/images/workouts/yoga_zen_stretch.png',
-    },
-    {
-      'title': 'Yoga Fusion',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'Yoga',
-      'image': 'assets/images/workouts/yoga_fusion.png',
-    },
-    {
-      'title': 'Lower Body Workout',
-      'exercises': '12 Exercise',
-      'duration': '34 Mints',
-      'category': 'Strength',
-      'image': 'assets/images/workouts/strength_squat.png',
-    },
-    {
-      'title': 'Blaze Burn',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'Strength',
-      'image': 'assets/images/workouts/strength_cable.png',
-    },
-    {
-      'title': 'Fire Up Fat Loss',
-      'exercises': '12 Exercise',
-      'duration': '58 Mints',
-      'category': 'Strength',
-      'image': 'assets/images/workouts/strength_crossover.png',
-    },
-  ];
-
-  // Filter Workouts
-  List<Map<String, String>> get filteredWorkouts {
-    return workouts
-        .where((workout) => workout['category'] == selectedCategory)
-        .toList();
+  @override
+  void initState() {
+    super.initState();
+    WorkoutService.instance.ensureWorkoutsSeeded().catchError((_) {});
   }
 
   @override
@@ -124,35 +56,42 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
 
               const SizedBox(height: 18),
 
-              // Workout List
+              // Workout List (Firestore-backed with offline/test fallback)
               Expanded(
-                child: filteredWorkouts.isEmpty
-                    ? const Center(
+                child: StreamBuilder<List<WorkoutPlan>>(
+                  stream: WorkoutService.instance.watchAllWorkouts(),
+                  builder: (context, snapshot) {
+                    final allWorkouts =
+                        snapshot.data ?? WorkoutService.defaultCatalog
+                            .where((w) => !w.featured)
+                            .toList();
+                    final filtered = allWorkouts
+                        .where((w) => w.category == selectedCategory)
+                        .toList();
+
+                    if (filtered.isEmpty) {
+                      return const Center(
                         child: Text(
                           'No workouts available',
                           style: TextStyle(color: Colors.white54, fontSize: 13),
                         ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.only(top: 0, bottom: 20),
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: filteredWorkouts.length,
-                        itemBuilder: (context, index) {
-                          final item = filteredWorkouts[index];
+                      );
+                    }
 
-                          return buildWorkoutCard(
-                            context,
-                            title: item['title']!,
-                            exercises: item['exercises']!,
-                            duration: item['duration']!,
-                            category: item['category']!,
-                            imagePath: item['image']!,
-                          );
-                        },
-                        separatorBuilder: (context, index) {
-                          return const SizedBox(height: 14);
-                        },
-                      ),
+                    return ListView.separated(
+                      padding: const EdgeInsets.only(top: 0, bottom: 20),
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final item = filtered[index];
+                        return buildWorkoutCard(context, workout: item);
+                      },
+                      separatorBuilder: (context, index) {
+                        return const SizedBox(height: 14);
+                      },
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -257,35 +196,29 @@ class _AllWorkoutsScreenState extends State<AllWorkoutsScreen> {
 
   Widget buildWorkoutCard(
     BuildContext context, {
-    required String title,
-    required String exercises,
-    required String duration,
-    required String category,
-    required String imagePath,
+    required WorkoutPlan workout,
   }) {
-    final bool isStrength = category == 'Strength';
+    final title = workout.title;
+    final exercises = workout.exercisesText;
+    final duration = workout.durationText;
+    final category = workout.category;
+    final imagePath = workout.imagePath;
 
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => isStrength
-                ? WorkoutOverviewScreen(
-                    title: WorkoutSessionData.strengthTitle,
-                    description: WorkoutSessionData.strengthDescription,
-                    bannerImage: imagePath,
-                    duration: duration,
-                    exerciseCount: exercises,
-                    sectionTitle: 'Workout',
-                    exercises: WorkoutSessionData.getStrengthExercises(),
-                  )
-                : WorkoutOverviewScreen(
-                    title: title,
-                    bannerImage: imagePath,
-                    duration: duration,
-                    exerciseCount: exercises,
-                  ),
+            builder: (context) => WorkoutOverviewScreen(
+              workoutId: workout.id,
+              title: title,
+              description: workout.description,
+              bannerImage: imagePath,
+              duration: duration,
+              exerciseCount: exercises,
+              sectionTitle: workout.sectionTitle,
+              exercises: workout.exercises,
+            ),
           ),
         );
       },

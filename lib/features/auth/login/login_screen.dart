@@ -43,10 +43,10 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => isLoading = true);
     try {
       await _authService.signInWithEmailPassword(email, password);
+      final completed = await UserProfileService.instance.checkProfileCompleted();
       if (mounted) {
-        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
-            ? const HomeScreen()
-            : const ProfileSetupScreen();
+        final nextScreen =
+            completed ? const HomeScreen() : const ProfileSetupScreen();
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => nextScreen),
@@ -67,14 +67,17 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => isLoading = true);
     try {
       final userCred = await _authService.signInWithGoogle();
-      if (userCred != null && mounted) {
-        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
-            ? const HomeScreen()
-            : const ProfileSetupScreen();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => nextScreen),
-        );
+      if (userCred != null) {
+        final completed =
+            await UserProfileService.instance.checkProfileCompleted();
+        if (mounted) {
+          final nextScreen =
+              completed ? const HomeScreen() : const ProfileSetupScreen();
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => nextScreen),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -91,14 +94,17 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => isLoading = true);
     try {
       final userCred = await _authService.signInWithApple();
-      if (userCred != null && mounted) {
-        final nextScreen = UserProfileService.instance.isCompletedForCurrentUser()
-            ? const HomeScreen()
-            : const ProfileSetupScreen();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => nextScreen),
-        );
+      if (userCred != null) {
+        final completed =
+            await UserProfileService.instance.checkProfileCompleted();
+        if (mounted) {
+          final nextScreen =
+              completed ? const HomeScreen() : const ProfileSetupScreen();
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => nextScreen),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
