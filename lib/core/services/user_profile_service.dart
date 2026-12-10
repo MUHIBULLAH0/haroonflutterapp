@@ -402,7 +402,9 @@ class UserProfileService extends ChangeNotifier {
 
   /// Compresses/encodes a gallery-picked image and saves it to `users/{uid}.photoUrl`
   /// and `leaderboard/{uid}.photoUrl` so it persists across the entire app.
-  Future<String> updateProfilePhoto(Uint8List imageBytes) async {
+  /// Returns `(dataUrl, savedToCloud)`.
+  Future<({String dataUrl, bool savedToCloud, String? cloudError})>
+      updateProfilePhoto(Uint8List imageBytes) async {
     final dataUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
     if (dataUrl.length > 240000) {
       throw Exception('Image is too large. Please choose a smaller picture.');
@@ -414,22 +416,32 @@ class UserProfileService extends ChangeNotifier {
     notifyListeners();
 
     if (user != null) {
-      await _db.collection('users').doc(user.uid).set({
-        'uid': user.uid,
-        'photoUrl': dataUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-
       try {
-        await _db.collection('leaderboard').doc(user.uid).set({
+        await _db.collection('users').doc(user.uid).set({
           'uid': user.uid,
           'photoUrl': dataUrl,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-      } catch (_) {}
+
+        try {
+          await _db.collection('leaderboard').doc(user.uid).set({
+            'uid': user.uid,
+            'photoUrl': dataUrl,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (_) {}
+
+        return (dataUrl: dataUrl, savedToCloud: true, cloudError: null);
+      } catch (e) {
+        return (
+          dataUrl: dataUrl,
+          savedToCloud: false,
+          cloudError: e.toString(),
+        );
+      }
     }
 
-    return dataUrl;
+    return (dataUrl: dataUrl, savedToCloud: false, cloudError: null);
   }
 
   double? _extractNumeric(String raw) {

@@ -66,10 +66,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (mounted) setState(() => _isUploadingPhoto = true);
       final bytes = await picked.readAsBytes();
-      await UserProfileService.instance.updateProfilePhoto(bytes);
+      final result =
+          await UserProfileService.instance.updateProfilePhoto(bytes);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile picture updated')),
+        SnackBar(
+          content: Text(
+            result.savedToCloud
+                ? 'Profile picture updated'
+                : 'Picture updated locally (deploy firestore.rules to sync to Firebase)',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -266,7 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       // Banner + Cutout Avatar
                       _buildTopBanner(context, photoUrl: profile?.photoUrl),
 
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 8),
 
                       // Username & Email
                       Text(
@@ -462,7 +469,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       alignment: Alignment.bottomCenter,
       children: [
         Padding(
-          padding: EdgeInsets.only(top: topPad > 0 ? topPad * 0.4 : 0),
+          padding: EdgeInsets.only(
+            top: topPad > 0 ? topPad * 0.4 : 0,
+            bottom: 14,
+          ),
           child: AspectRatio(
             aspectRatio: 1024 / 628,
             child: Image.asset(
@@ -476,9 +486,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         Positioned(
-          bottom: -14,
+          bottom: 0,
           child: GestureDetector(
             onTap: _pickProfileImageFromGallery,
+            behavior: HitTestBehavior.opaque,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

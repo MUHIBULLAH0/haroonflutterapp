@@ -147,10 +147,12 @@ class FirebaseAuthService {
     String email,
     String password,
   ) async {
-    return await _auth.signInWithEmailAndPassword(
+    final cred = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
+    await _syncAuthProfileToFirestore(cred.user);
+    return cred;
   }
 
   // ==========================================
@@ -167,7 +169,9 @@ class FirebaseAuthService {
     );
     if (displayName != null && displayName.isNotEmpty) {
       await cred.user?.updateDisplayName(displayName);
+      await cred.user?.reload();
     }
+    await _syncAuthProfileToFirestore(_auth.currentUser ?? cred.user);
     return cred;
   }
 

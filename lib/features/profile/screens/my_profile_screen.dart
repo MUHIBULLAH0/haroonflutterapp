@@ -90,14 +90,20 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
       if (mounted) setState(() => _isUploadingPhoto = true);
       final bytes = await picked.readAsBytes();
-      final updatedUrl =
+      final result =
           await UserProfileService.instance.updateProfilePhoto(bytes);
       if (!mounted) return;
       setState(() {
-        _photoUrl = updatedUrl;
+        _photoUrl = result.dataUrl;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile picture updated')),
+        SnackBar(
+          content: Text(
+            result.savedToCloud
+                ? 'Profile picture updated'
+                : 'Picture updated locally (deploy firestore.rules to sync to Firebase)',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -172,7 +178,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 // Top Banner with cutout avatar + overlay header
                 _buildTopBanner(context),
 
-                const SizedBox(height: 30),
+                const SizedBox(height: 14),
 
                 // Profile Fields + Optional Update Button
                 Padding(
@@ -254,9 +260,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       clipBehavior: Clip.none,
       alignment: Alignment.bottomCenter,
       children: [
-        // Banner image with transparent bottom arch cutout
+        // Banner image with bottom space so avatar stays inside hit-test bounds
         Padding(
-          padding: EdgeInsets.only(top: topPad > 0 ? topPad * 0.4 : 0),
+          padding: EdgeInsets.only(
+            top: topPad > 0 ? topPad * 0.4 : 0,
+            bottom: 18,
+          ),
           child: AspectRatio(
             aspectRatio: 1024 / 628,
             child: Image.asset(
@@ -347,7 +356,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         // Blue edit badge on banner bottom-right in Edit mode
         if (isEditing)
           Positioned(
-            bottom: 8,
+            bottom: 26,
             right: 16,
             child: GestureDetector(
               onTap: () {
@@ -373,11 +382,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
           ),
 
-        // Circular Profile Avatar nested inside banner cutout
+        // Circular Profile Avatar nested inside banner cutout (inside Stack bounds)
         Positioned(
-          bottom: -16,
+          bottom: 0,
           child: GestureDetector(
             onTap: _pickProfileImageFromGallery,
+            behavior: HitTestBehavior.opaque,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

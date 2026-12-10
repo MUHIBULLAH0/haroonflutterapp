@@ -59,11 +59,13 @@ class LeaderboardSnapshot {
   final List<LeaderboardEntry> entries;
   final int currentUserScore;
   final String currentUserRank;
+  final bool needsRulesDeploy;
 
   const LeaderboardSnapshot({
     required this.entries,
     required this.currentUserScore,
     required this.currentUserRank,
+    this.needsRulesDeploy = false,
   });
 
   static LeaderboardSnapshot fallback() {
@@ -378,160 +380,202 @@ class CommunityService {
     } catch (_) {}
   }
 
-  Stream<LeaderboardSnapshot> watchLeaderboard() {
-    final user = _currentUser;
-    if (user == null) {
-      return Stream.value(LeaderboardSnapshot.fallback());
+  LeaderboardSnapshot _buildSnapshotFromMap(
+    Map<String, Map<String, dynamic>> merged,
+    User user, {
+    bool needsRulesDeploy = false,
+  }) {
+    if (merged.isEmpty) {
+      return LeaderboardSnapshot(
+        entries: const [],
+        currentUserScore: 0,
+        currentUserRank: '--',
+        needsRulesDeploy: needsRulesDeploy,
+      );
     }
 
-    return _db.collection('users').snapshots().asyncMap((usersSnap) async {
-      final merged = <String, Map<String, dynamic>>{};
+    final rows = merged.entries.toList()
+      ..sort((a, b) {
+        final da = a.value;
+        final db = b.value;
+        final wa = (da['completedWorkouts'] as num?)?.toInt() ?? 0;
+        final wb = (db['completedWorkouts'] as num?)?.toInt() ?? 0;
+        final paRaw = (da['points'] as num?)?.toInt() ?? 0;
+        final pbRaw = (db['points'] as num?)?.toInt() ?? 0;
+        final pa = paRaw > 0 ? paRaw : (wa * 30);
+        final pb = pbRaw > 0 ? pbRaw : (wb * 30);
+        if (pb != pa) return pb.compareTo(pa);
+        if (wb != wa) return wb.compareTo(wa);
 
-      for (final doc in usersSnap.docs) {
-        if (doc.id.startsWith('seed_')) continue;
-        merged[doc.id] = Map<String, dynamic>.from(doc.data());
+        final ca = (da['calories'] as num?)?.toInt() ?? 0;
+        final cb = (db['calories'] as num?)?.toInt() ?? 0;
+        if (cb != ca) return cb.compareTo(ca);
+
+        final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
+        final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
+        return prb.compareTo(pra);
+      });
+
+    final entries = <LeaderboardEntry>[];
+    int myScore = 0;
+    String myRank = '--';
+
+    for (int i = 0; i < rows.length; i++) {
+      final uid = rows[i].key;
+      final data = rows[i].value;
+      final isMe = uid == user.uid;
+
+      final completedWorkouts =
+          (data['completedWorkouts'] as num?)?.toInt() ?? 0;
+      final calories = (data['calories'] as num?)?.toInt() ?? 0;
+      final progressPercent =
+          ((data['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
+      final rawPoints = (data['points'] as num?)?.toInt() ?? 0;
+      final points = rawPoints > 0 ? rawPoints : (completedWorkouts * 30);
+
+      final rawDisplay = (data['displayName'] as String?)?.trim() ?? '';
+      final rawEmail = (data['email'] as String?)?.trim() ?? '';
+      final emailPrefix =
+          rawEmail.contains('@') ? rawEmail.split('@').first.trim() : '';
+      final displayName = rawDisplay.isNotEmpty
+          ? rawDisplay
+          : (emailPrefix.isNotEmpty
+              ? emailPrefix
+              : (isMe && (user.displayName?.trim().isNotEmpty == true)
+                  ? user.displayName!.trim()
+                  : ''));
+
+      final rawUsername = (data['username'] as String?)?.trim() ?? '';
+      final username = rawUsername.isNotEmpty
+          ? rawUsername
+          : (displayName.isNotEmpty
+              ? '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
+              : '@member');
+
+      final storedPhoto =
+          ((data['photoUrl'] as String?) ?? (data['photoURL'] as String?))
+              ?.trim();
+      final photoUrl = (storedPhoto != null && storedPhoto.isNotEmpty)
+          ? storedPhoto
+          : (isMe ? user.photoURL?.trim() : null);
+
+      final entry = LeaderboardEntry(
+        uid: uid,
+        rankNumber: i + 1,
+        displayName: displayName,
+        username: username,
+        photoUrl: photoUrl,
+        points: points,
+        completedWorkouts: completedWorkouts,
+        calories: calories,
+        progressPercent: progressPercent,
+        isCurrentUser: isMe,
+      );
+      entries.add(entry);
+
+      if (isMe) {
+        myScore = points;
+        myRank = entry.rankLabel;
       }
+    }
 
-      try {
-        final lbSnap = await _db.collection('leaderboard').get();
-        for (final doc in lbSnap.docs) {
+    return LeaderboardSnapshot(
+      entries: entries,
+      currentUserScore: myScore,
+      currentUserRank: myRank,
+      needsRulesDeploy: needsRulesDeploy,
+    );
+  }
+
+  Stream<LeaderboardSnapshot> watchLeaderboard() async* {
+    final user = _currentUser;
+    if (user == null) {
+      yield LeaderboardSnapshot.fallback();
+      return;
+    }
+
+    try {
+      await for (final usersSnap in _db.collection('users').snapshots()) {
+        final merged = <String, Map<String, dynamic>>{};
+        for (final doc in usersSnap.docs) {
           if (doc.id.startsWith('seed_')) continue;
-          final lbData = doc.data();
-          final existing = merged[doc.id];
-          if (existing == null) {
-            merged[doc.id] = Map<String, dynamic>.from(lbData);
-          } else {
-            // Merge any newer fields from leaderboard into user record
-            final lbPoints = (lbData['points'] as num?)?.toInt() ?? 0;
-            final uPoints = (existing['points'] as num?)?.toInt() ?? 0;
-            if (lbPoints > uPoints) existing['points'] = lbPoints;
+          merged[doc.id] = Map<String, dynamic>.from(doc.data());
+        }
 
-            final lbWorkouts =
-                (lbData['completedWorkouts'] as num?)?.toInt() ?? 0;
-            final uWorkouts =
-                (existing['completedWorkouts'] as num?)?.toInt() ?? 0;
-            if (lbWorkouts > uWorkouts) {
-              existing['completedWorkouts'] = lbWorkouts;
-            }
+        try {
+          final lbSnap = await _db.collection('leaderboard').get();
+          for (final doc in lbSnap.docs) {
+            if (doc.id.startsWith('seed_')) continue;
+            final lbData = doc.data();
+            final existing = merged[doc.id];
+            if (existing == null) {
+              merged[doc.id] = Map<String, dynamic>.from(lbData);
+            } else {
+              final lbPoints = (lbData['points'] as num?)?.toInt() ?? 0;
+              final uPoints = (existing['points'] as num?)?.toInt() ?? 0;
+              if (lbPoints > uPoints) existing['points'] = lbPoints;
 
-            final lbPhoto = (lbData['photoUrl'] as String?)?.trim() ?? '';
-            final uPhoto = ((existing['photoUrl'] as String?) ??
-                    (existing['photoURL'] as String?) ??
-                    '')
-                .trim();
-            if (uPhoto.isEmpty && lbPhoto.isNotEmpty) {
-              existing['photoUrl'] = lbPhoto;
-            }
+              final lbWorkouts =
+                  (lbData['completedWorkouts'] as num?)?.toInt() ?? 0;
+              final uWorkouts =
+                  (existing['completedWorkouts'] as num?)?.toInt() ?? 0;
+              if (lbWorkouts > uWorkouts) {
+                existing['completedWorkouts'] = lbWorkouts;
+              }
 
-            final lbName = (lbData['displayName'] as String?)?.trim() ?? '';
-            final uName = (existing['displayName'] as String?)?.trim() ?? '';
-            if (uName.isEmpty && lbName.isNotEmpty) {
-              existing['displayName'] = lbName;
+              final lbPhoto = (lbData['photoUrl'] as String?)?.trim() ?? '';
+              final uPhoto = ((existing['photoUrl'] as String?) ??
+                      (existing['photoURL'] as String?) ??
+                      '')
+                  .trim();
+              if (uPhoto.isEmpty && lbPhoto.isNotEmpty) {
+                existing['photoUrl'] = lbPhoto;
+              }
+
+              final lbName = (lbData['displayName'] as String?)?.trim() ?? '';
+              final uName =
+                  (existing['displayName'] as String?)?.trim() ?? '';
+              if (uName.isEmpty && lbName.isNotEmpty) {
+                existing['displayName'] = lbName;
+              }
             }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
 
-      if (merged.isEmpty) {
-        return const LeaderboardSnapshot(
-          entries: [],
-          currentUserScore: 0,
-          currentUserRank: '--',
-        );
+        yield _buildSnapshotFromMap(merged, user);
       }
-
-      final rows = merged.entries.toList()
-        ..sort((a, b) {
-          final da = a.value;
-          final db = b.value;
-          final wa = (da['completedWorkouts'] as num?)?.toInt() ?? 0;
-          final wb = (db['completedWorkouts'] as num?)?.toInt() ?? 0;
-          final paRaw = (da['points'] as num?)?.toInt() ?? 0;
-          final pbRaw = (db['points'] as num?)?.toInt() ?? 0;
-          final pa = paRaw > 0 ? paRaw : (wa * 30);
-          final pb = pbRaw > 0 ? pbRaw : (wb * 30);
-          if (pb != pa) return pb.compareTo(pa);
-          if (wb != wa) return wb.compareTo(wa);
-
-          final ca = (da['calories'] as num?)?.toInt() ?? 0;
-          final cb = (db['calories'] as num?)?.toInt() ?? 0;
-          if (cb != ca) return cb.compareTo(ca);
-
-          final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
-          final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
-          return prb.compareTo(pra);
-        });
-
-      final entries = <LeaderboardEntry>[];
-      int myScore = 0;
-      String myRank = '--';
-
-      for (int i = 0; i < rows.length; i++) {
-        final uid = rows[i].key;
-        final data = rows[i].value;
-        final isMe = uid == user.uid;
-
-        final completedWorkouts =
-            (data['completedWorkouts'] as num?)?.toInt() ?? 0;
-        final calories = (data['calories'] as num?)?.toInt() ?? 0;
-        final progressPercent =
-            ((data['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
-        final rawPoints = (data['points'] as num?)?.toInt() ?? 0;
-        final points =
-            rawPoints > 0 ? rawPoints : (completedWorkouts * 30);
-
-        final rawDisplay = (data['displayName'] as String?)?.trim() ?? '';
-        final rawEmail = (data['email'] as String?)?.trim() ?? '';
-        final emailPrefix =
-            rawEmail.contains('@') ? rawEmail.split('@').first.trim() : '';
-        final displayName = rawDisplay.isNotEmpty
-            ? rawDisplay
-            : (emailPrefix.isNotEmpty
-                ? emailPrefix
-                : (isMe && (user.displayName?.trim().isNotEmpty == true)
-                    ? user.displayName!.trim()
-                    : ''));
-
-        final rawUsername = (data['username'] as String?)?.trim() ?? '';
-        final username = rawUsername.isNotEmpty
-            ? rawUsername
-            : (displayName.isNotEmpty
-                ? '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
-                : '@member');
-
-        final storedPhoto = ((data['photoUrl'] as String?) ??
-                (data['photoURL'] as String?))
-            ?.trim();
-        final photoUrl = (storedPhoto != null && storedPhoto.isNotEmpty)
-            ? storedPhoto
-            : (isMe ? user.photoURL?.trim() : null);
-
-        final entry = LeaderboardEntry(
-          uid: uid,
-          rankNumber: i + 1,
-          displayName: displayName,
-          username: username,
-          photoUrl: photoUrl,
-          points: points,
-          completedWorkouts: completedWorkouts,
-          calories: calories,
-          progressPercent: progressPercent,
-          isCurrentUser: isMe,
-        );
-        entries.add(entry);
-
-        if (isMe) {
-          myScore = points;
-          myRank = entry.rankLabel;
+    } catch (_) {
+      // Fallback if `users` collection list is blocked by un-deployed rules:
+      // try `leaderboard`, or at minimum the signed-in user's own profile doc.
+      try {
+        await for (final lbSnap in _db.collection('leaderboard').snapshots()) {
+          final merged = <String, Map<String, dynamic>>{};
+          for (final doc in lbSnap.docs) {
+            if (doc.id.startsWith('seed_')) continue;
+            merged[doc.id] = Map<String, dynamic>.from(doc.data());
+          }
+          yield _buildSnapshotFromMap(merged, user, needsRulesDeploy: true);
+        }
+      } catch (_) {
+        await for (final mySnap
+            in _db.collection('users').doc(user.uid).snapshots()) {
+          final merged = <String, Map<String, dynamic>>{};
+          if (mySnap.exists && mySnap.data() != null) {
+            merged[user.uid] = Map<String, dynamic>.from(mySnap.data()!);
+          } else {
+            merged[user.uid] = {
+              'uid': user.uid,
+              'displayName': user.displayName ?? '',
+              'email': user.email ?? '',
+              'photoUrl': user.photoURL ?? '',
+              'points': 0,
+              'completedWorkouts': 0,
+            };
+          }
+          yield _buildSnapshotFromMap(merged, user, needsRulesDeploy: true);
         }
       }
-
-      return LeaderboardSnapshot(
-        entries: entries,
-        currentUserScore: myScore,
-        currentUserRank: myRank,
-      );
-    });
+    }
   }
 
   Stream<List<ChallengeItem>> watchChallenges() {

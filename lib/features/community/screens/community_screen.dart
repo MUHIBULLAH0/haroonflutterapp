@@ -209,6 +209,26 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
               const SizedBox(height: 18),
 
+              if (isSignedIn && lb.needsRulesDeploy)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryBlue.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: const Text(
+                    'Publish updated firestore.rules in Firebase Console to load all other users.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 10),
+                  ),
+                ),
+
               if (entries.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 48),
