@@ -124,6 +124,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
             fontFamily: 'Merriweather Sans',
           ),
         ),
+        const Spacer(),
+        TextButton(
+          onPressed: () {
+            NotificationService.instance.markAllAsRead();
+          },
+          child: const Text(
+            'Mark all read',
+            style: TextStyle(
+              color: blueColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ],
     );
   }

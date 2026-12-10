@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/user_profile_service.dart';
+import '../../../core/widgets/image_picker_sheet.dart';
 import '../../../core/widgets/user_avatar.dart';
 
 class MyProfileData {
@@ -26,12 +26,14 @@ class MyProfileScreen extends StatefulWidget {
   final MyProfileData initialData;
   final bool startInEditMode;
   final String? photoUrl;
+  final String? coverUrl;
 
   const MyProfileScreen({
     super.key,
     required this.initialData,
     this.startInEditMode = false,
     this.photoUrl,
+    this.coverUrl,
   });
 
   @override
@@ -42,7 +44,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   late bool isEditing;
   bool _isUploadingPhoto = false;
   String? _photoUrl;
-  final ImagePicker _imagePicker = ImagePicker();
+  String? _coverUrl;
 
   late TextEditingController usernameController;
   late TextEditingController emailController;
@@ -56,6 +58,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     super.initState();
     isEditing = widget.startInEditMode;
     _photoUrl = widget.photoUrl;
+    _coverUrl = widget.coverUrl;
     usernameController = TextEditingController(
       text: widget.initialData.username,
     );
@@ -77,19 +80,28 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _pickProfileImageFromGallery() async {
+  Future<void> _pickProfileImage() async {
     if (_isUploadingPhoto) return;
     try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 256,
-        maxHeight: 256,
-        imageQuality: 55,
+      final hasCustom = (_photoUrl?.isNotEmpty == true) ||
+          (UserProfileService.instance.cachedPhotoUrl?.isNotEmpty == true);
+      final bytes = await showAppImagePickerSheet(
+        context,
+        title: 'Update Profile Picture',
+        canRemove: hasCustom,
+        onRemove: () async {
+          await UserProfileService.instance.removeProfilePhoto();
+          if (mounted) {
+            setState(() => _photoUrl = null);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Profile picture removed')),
+            );
+          }
+        },
       );
-      if (picked == null) return;
+      if (bytes == null) return;
 
       if (mounted) setState(() => _isUploadingPhoto = true);
-      final bytes = await picked.readAsBytes();
       final result =
           await UserProfileService.instance.updateProfilePhoto(bytes);
       if (!mounted) return;
@@ -109,6 +121,42 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not update picture: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<void> _pickCoverImage() async {
+    if (_isUploadingPhoto) return;
+    try {
+      final bytes = await showAppImagePickerSheet(
+        context,
+        title: 'Update Cover Banner',
+        maxSize: 512,
+        imageQuality: 55,
+      );
+      if (bytes == null) return;
+
+      if (mounted) setState(() => _isUploadingPhoto = true);
+      final result = await UserProfileService.instance.updateCoverPhoto(bytes);
+      if (!mounted) return;
+      setState(() {
+        _coverUrl = result.dataUrl;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.savedToCloud
+                ? 'Cover banner updated'
+                : 'Cover updated locally (deploy firestore.rules to sync to Firebase)',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update cover: $e')),
       );
     } finally {
       if (mounted) setState(() => _isUploadingPhoto = false);
@@ -268,14 +316,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           ),
           child: AspectRatio(
             aspectRatio: 1024 / 628,
-            child: Image.asset(
-              'assets/images/avatars/profile_banner.png',
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(color: AppColors.cardColor);
-              },
-            ),
+            child: UserCoverImage(coverUrl: _coverUrl),
           ),
         ),
 
@@ -359,13 +400,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             bottom: 26,
             right: 16,
             child: GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Cover photo change coming soon'),
-                  ),
-                );
-              },
+              onTap: _pickCoverImage,
               child: Container(
                 width: 28,
                 height: 28,
@@ -386,7 +421,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         Positioned(
           bottom: 0,
           child: GestureDetector(
-            onTap: _pickProfileImageFromGallery,
+            onTap: _pickProfileImage,
             behavior: HitTestBehavior.opaque,
             child: Stack(
               clipBehavior: Clip.none,
@@ -418,7 +453,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   right: -2,
                   bottom: 0,
                   child: GestureDetector(
-                    onTap: _pickProfileImageFromGallery,
+                    onTap: _pickProfileImage,
                     child: Container(
                       width: 22,
                       height: 22,

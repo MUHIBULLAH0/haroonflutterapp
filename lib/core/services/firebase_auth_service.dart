@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'user_profile_service.dart';
 
 class FirebaseAuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -202,6 +203,7 @@ class FirebaseAuthService {
   // SIGN OUT
   // ==========================================
   Future<void> signOut() async {
+    UserProfileService.instance.clearSessionCache();
     if (!kIsWeb) {
       try {
         await GoogleSignIn().signOut();

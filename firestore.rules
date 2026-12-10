@@ -99,7 +99,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return hasOnlyAllowedFields([
-          'uid', 'username', 'displayName', 'email', 'photoUrl', 'photoURL',
+          'uid', 'username', 'displayName', 'email', 'photoUrl', 'photoURL', 'coverUrl',
           'gender', 'age', 'weight', 'weightUnit', 'height', 'heightUnit',
           'goal', 'activityLevel', 'profileCompleted',
           'completedWorkouts', 'steps', 'calories', 'progressPercent', 'points',
@@ -112,6 +112,7 @@ service cloud.firestore {
         (!('email' in data) || (data.email is string && (data.email.size() == 0 || isValidEmail(data.email)))) &&
         isValidOptionalString(data, 'photoUrl', 0, 250000) &&
         isValidOptionalString(data, 'photoURL', 0, 250000) &&
+        isValidOptionalString(data, 'coverUrl', 0, 250000) &&
         isValidOptionalString(data, 'gender', 1, 30) &&
         isValidOptionalNonNegInt(data, 'age', 150) &&
         isValidOptionalNonNegNumber(data, 'weight', 1000) &&
@@ -204,7 +205,7 @@ service cloud.firestore {
     function isValidLeaderboardEntry(data) {
       return hasOnlyAllowedFields([
           'uid', 'displayName', 'username', 'photoUrl',
-          'points', 'completedWorkouts', 'calories', 'progressPercent',
+          'points', 'completedWorkouts', 'steps', 'calories', 'progressPercent',
           'updatedAt'
         ]) &&
         isValidOptionalString(data, 'uid', 1, 128) &&
@@ -213,6 +214,7 @@ service cloud.firestore {
         isValidOptionalString(data, 'photoUrl', 0, 250000) &&
         isValidOptionalNonNegInt(data, 'points', 10000000) &&
         isValidOptionalNonNegInt(data, 'completedWorkouts', 1000000) &&
+        isValidOptionalNonNegInt(data, 'steps', 10000000) &&
         isValidOptionalNonNegInt(data, 'calories', 10000000) &&
         isValidOptionalNonNegInt(data, 'progressPercent', 100) &&
         isValidOptionalTimestamp(data, 'updatedAt');

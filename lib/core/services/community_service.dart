@@ -14,6 +14,7 @@ class LeaderboardEntry {
   final String? photoUrl;
   final int points;
   final int completedWorkouts;
+  final int steps;
   final int calories;
   final int progressPercent;
   final bool isCurrentUser;
@@ -26,6 +27,7 @@ class LeaderboardEntry {
     this.photoUrl,
     required this.points,
     this.completedWorkouts = 0,
+    this.steps = 0,
     this.calories = 0,
     this.progressPercent = 0,
     this.isCurrentUser = false,
@@ -331,6 +333,7 @@ class CommunityService {
 
       final completedWorkouts =
           (userData['completedWorkouts'] as num?)?.toInt() ?? 0;
+      final steps = (userData['steps'] as num?)?.toInt() ?? 0;
       final calories = (userData['calories'] as num?)?.toInt() ?? 0;
       final progressPercent =
           ((userData['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
@@ -345,6 +348,7 @@ class CommunityService {
         if (effectivePhoto.isNotEmpty) 'photoUrl': effectivePhoto,
         'points': effectivePoints,
         'completedWorkouts': completedWorkouts,
+        'steps': steps,
         'calories': calories,
         'progressPercent': progressPercent,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -411,6 +415,10 @@ class CommunityService {
         final cb = (db['calories'] as num?)?.toInt() ?? 0;
         if (cb != ca) return cb.compareTo(ca);
 
+        final sa = (da['steps'] as num?)?.toInt() ?? 0;
+        final sb = (db['steps'] as num?)?.toInt() ?? 0;
+        if (sb != sa) return sb.compareTo(sa);
+
         final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
         final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
         return prb.compareTo(pra);
@@ -427,6 +435,7 @@ class CommunityService {
 
       final completedWorkouts =
           (data['completedWorkouts'] as num?)?.toInt() ?? 0;
+      final steps = (data['steps'] as num?)?.toInt() ?? 0;
       final calories = (data['calories'] as num?)?.toInt() ?? 0;
       final progressPercent =
           ((data['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
@@ -467,6 +476,7 @@ class CommunityService {
         photoUrl: photoUrl,
         points: points,
         completedWorkouts: completedWorkouts,
+        steps: steps,
         calories: calories,
         progressPercent: progressPercent,
         isCurrentUser: isMe,
@@ -722,6 +732,7 @@ class CommunityService {
           if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
           'points': FieldValue.increment(pointsEarned),
           'completedWorkouts': FieldValue.increment(1),
+          'steps': FieldValue.increment(900),
           'calories': FieldValue.increment(180),
           'progressPercent': nextProgress,
           'updatedAt': FieldValue.serverTimestamp(),

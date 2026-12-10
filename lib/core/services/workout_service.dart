@@ -462,6 +462,7 @@ class WorkoutService {
           if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
           'points': FieldValue.increment(pointsEarned),
           'completedWorkouts': FieldValue.increment(1),
+          'steps': FieldValue.increment(stepsAdded),
           'calories': FieldValue.increment(caloriesBurned),
           'progressPercent': nextProgress,
           'updatedAt': FieldValue.serverTimestamp(),

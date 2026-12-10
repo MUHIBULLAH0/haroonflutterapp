@@ -27,6 +27,7 @@ class UserProfileData {
   final bool subscriptionActive;
   final String? subscriptionPlan;
   final String? photoUrl;
+  final String? coverUrl;
 
   const UserProfileData({
     required this.uid,
@@ -50,6 +51,7 @@ class UserProfileData {
     required this.subscriptionActive,
     this.subscriptionPlan,
     this.photoUrl,
+    this.coverUrl,
   });
 
   String get formattedWeight {
@@ -102,6 +104,7 @@ class UserProfileData {
       subscriptionActive: false,
       subscriptionPlan: null,
       photoUrl: user?.photoURL?.trim(),
+      coverUrl: null,
     );
   }
 
@@ -113,6 +116,7 @@ class UserProfileData {
         ((data['photoUrl'] as String?) ?? (data['photoURL'] as String?))?.trim();
     final effectivePhoto =
         (storedPhoto != null && storedPhoto.isNotEmpty) ? storedPhoto : fallback.photoUrl;
+    final storedCover = (data['coverUrl'] as String?)?.trim();
     final display =
         (rawDisplay != null && rawDisplay.isNotEmpty) ? rawDisplay : fallback.displayName;
     final uname = (rawUsername != null && rawUsername.isNotEmpty)
@@ -156,6 +160,7 @@ class UserProfileData {
       subscriptionActive: (data['subscriptionActive'] as bool?) ?? false,
       subscriptionPlan: data['subscriptionPlan'] as String?,
       photoUrl: effectivePhoto,
+      coverUrl: (storedCover != null && storedCover.isNotEmpty) ? storedCover : null,
     );
   }
 }
@@ -169,6 +174,7 @@ class UserProfileService extends ChangeNotifier {
 
   final Set<String> _completedUids = <String>{};
   final Map<String, String> _cachedPhotoByUid = <String, String>{};
+  final Map<String, String> _cachedCoverByUid = <String, String>{};
 
   String? gender;
   int? age;
@@ -182,6 +188,17 @@ class UserProfileService extends ChangeNotifier {
   String? get cachedPhotoUrl {
     final uid = _currentUser?.uid ?? 'guest';
     return _cachedPhotoByUid[uid];
+  }
+
+  String? get cachedCoverUrl {
+    final uid = _currentUser?.uid ?? 'guest';
+    return _cachedCoverByUid[uid];
+  }
+
+  void clearSessionCache() {
+    _cachedPhotoByUid.clear();
+    _cachedCoverByUid.clear();
+    notifyListeners();
   }
 
   bool get _isFirebaseReady => Firebase.apps.isNotEmpty;
@@ -442,6 +459,60 @@ class UserProfileService extends ChangeNotifier {
     }
 
     return (dataUrl: dataUrl, savedToCloud: false, cloudError: null);
+  }
+
+  Future<({String dataUrl, bool savedToCloud, String? cloudError})>
+      updateCoverPhoto(Uint8List imageBytes) async {
+    final dataUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+    if (dataUrl.length > 240000) {
+      throw Exception('Cover image is too large. Please choose a smaller picture.');
+    }
+
+    final user = _currentUser;
+    final uid = user?.uid ?? 'guest';
+    _cachedCoverByUid[uid] = dataUrl;
+    notifyListeners();
+
+    if (user != null) {
+      try {
+        await _db.collection('users').doc(user.uid).set({
+          'uid': user.uid,
+          'coverUrl': dataUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        return (dataUrl: dataUrl, savedToCloud: true, cloudError: null);
+      } catch (e) {
+        return (
+          dataUrl: dataUrl,
+          savedToCloud: false,
+          cloudError: e.toString(),
+        );
+      }
+    }
+
+    return (dataUrl: dataUrl, savedToCloud: false, cloudError: null);
+  }
+
+  Future<void> removeProfilePhoto() async {
+    final user = _currentUser;
+    final uid = user?.uid ?? 'guest';
+    _cachedPhotoByUid.remove(uid);
+    notifyListeners();
+
+    if (user != null) {
+      try {
+        await _db.collection('users').doc(user.uid).set({
+          'uid': user.uid,
+          'photoUrl': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        await _db.collection('leaderboard').doc(user.uid).set({
+          'uid': user.uid,
+          'photoUrl': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
   }
 
   double? _extractNumeric(String raw) {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import '../../../core/services/subscription_service.dart';
 import '../../../core/services/user_profile_service.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
+import '../../../core/widgets/image_picker_sheet.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/login/login_screen.dart';
 import '../../member/progress/screens/progress_screen.dart';
@@ -30,7 +30,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _selectedGoal = 'Gain Weight';
   bool _isSubscribed = false;
   bool _isUploadingPhoto = false;
-  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -53,19 +52,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _pickProfileImageFromGallery() async {
+  Future<void> _pickProfileImage({String? currentPhotoUrl}) async {
     if (_isUploadingPhoto) return;
     try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 256,
-        maxHeight: 256,
-        imageQuality: 55,
+      final hasCustom = (currentPhotoUrl?.isNotEmpty == true) ||
+          (UserProfileService.instance.cachedPhotoUrl?.isNotEmpty == true);
+      final bytes = await showAppImagePickerSheet(
+        context,
+        title: 'Update Profile Picture',
+        canRemove: hasCustom,
+        onRemove: () async {
+          await UserProfileService.instance.removeProfilePhoto();
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Profile picture removed')),
+            );
+          }
+        },
       );
-      if (picked == null) return;
+      if (bytes == null) return;
 
       if (mounted) setState(() => _isUploadingPhoto = true);
-      final bytes = await picked.readAsBytes();
       final result =
           await UserProfileService.instance.updateProfilePhoto(bytes);
       if (!mounted) return;
@@ -91,6 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openMyProfile(
     MyProfileData currentData, {
     String? photoUrl,
+    String? coverUrl,
   }) async {
     final updated = await Navigator.push<MyProfileData>(
       context,
@@ -98,6 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context) => MyProfileScreen(
           initialData: currentData,
           photoUrl: photoUrl,
+          coverUrl: coverUrl,
         ),
       ),
     );
@@ -271,7 +280,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     children: [
                       // Banner + Cutout Avatar
-                      _buildTopBanner(context, photoUrl: profile?.photoUrl),
+                      _buildTopBanner(
+                        context,
+                        photoUrl: profile?.photoUrl,
+                        coverUrl: profile?.coverUrl,
+                      ),
 
                       const SizedBox(height: 8),
 
@@ -351,6 +364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 onTap: () => _openMyProfile(
                                   activeData,
                                   photoUrl: profile?.photoUrl,
+                                  coverUrl: profile?.coverUrl,
                                 ),
                               ),
                               _buildSettingRow(
@@ -461,7 +475,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildTopBanner(BuildContext context, {String? photoUrl}) {
+  Widget _buildTopBanner(
+    BuildContext context, {
+    String? photoUrl,
+    String? coverUrl,
+  }) {
     final topPad = MediaQuery.of(context).padding.top;
 
     return Stack(
@@ -475,20 +493,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           child: AspectRatio(
             aspectRatio: 1024 / 628,
-            child: Image.asset(
-              'assets/images/avatars/profile_banner.png',
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(color: AppColors.cardColor);
-              },
-            ),
+            child: UserCoverImage(coverUrl: coverUrl),
           ),
         ),
         Positioned(
           bottom: 0,
           child: GestureDetector(
-            onTap: _pickProfileImageFromGallery,
+            onTap: () => _pickProfileImage(currentPhotoUrl: photoUrl),
             behavior: HitTestBehavior.opaque,
             child: Stack(
               clipBehavior: Clip.none,
