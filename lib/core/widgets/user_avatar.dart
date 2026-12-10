@@ -25,20 +25,20 @@ class UserAvatar extends StatelessWidget {
   });
 
   String? _resolvePhotoUrl() {
-    final explicit = photoUrl?.trim();
-    if (explicit != null && explicit.isNotEmpty) {
-      return explicit;
-    }
     if (useCurrentUserFallback) {
       final cached = UserProfileService.instance.cachedPhotoUrl?.trim();
       if (cached != null && cached.isNotEmpty) {
         return cached;
       }
-      if (Firebase.apps.isNotEmpty) {
-        final authUrl = FirebaseAuth.instance.currentUser?.photoURL?.trim();
-        if (authUrl != null && authUrl.isNotEmpty) {
-          return authUrl;
-        }
+    }
+    final explicit = photoUrl?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
+    if (useCurrentUserFallback && Firebase.apps.isNotEmpty) {
+      final authUrl = FirebaseAuth.instance.currentUser?.photoURL?.trim();
+      if (authUrl != null && authUrl.isNotEmpty) {
+        return authUrl;
       }
     }
     return null;

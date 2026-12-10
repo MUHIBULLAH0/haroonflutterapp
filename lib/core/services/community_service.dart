@@ -384,16 +384,55 @@ class CommunityService {
       return Stream.value(LeaderboardSnapshot.fallback());
     }
 
-    return _db
-        .collection('leaderboard')
-        .orderBy('points', descending: true)
-        .snapshots()
-        .map((snap) {
-      // Filter out any legacy fake seed_* entries
-      final realDocs =
-          snap.docs.where((doc) => !doc.id.startsWith('seed_')).toList();
+    return _db.collection('users').snapshots().asyncMap((usersSnap) async {
+      final merged = <String, Map<String, dynamic>>{};
 
-      if (realDocs.isEmpty) {
+      for (final doc in usersSnap.docs) {
+        if (doc.id.startsWith('seed_')) continue;
+        merged[doc.id] = Map<String, dynamic>.from(doc.data());
+      }
+
+      try {
+        final lbSnap = await _db.collection('leaderboard').get();
+        for (final doc in lbSnap.docs) {
+          if (doc.id.startsWith('seed_')) continue;
+          final lbData = doc.data();
+          final existing = merged[doc.id];
+          if (existing == null) {
+            merged[doc.id] = Map<String, dynamic>.from(lbData);
+          } else {
+            // Merge any newer fields from leaderboard into user record
+            final lbPoints = (lbData['points'] as num?)?.toInt() ?? 0;
+            final uPoints = (existing['points'] as num?)?.toInt() ?? 0;
+            if (lbPoints > uPoints) existing['points'] = lbPoints;
+
+            final lbWorkouts =
+                (lbData['completedWorkouts'] as num?)?.toInt() ?? 0;
+            final uWorkouts =
+                (existing['completedWorkouts'] as num?)?.toInt() ?? 0;
+            if (lbWorkouts > uWorkouts) {
+              existing['completedWorkouts'] = lbWorkouts;
+            }
+
+            final lbPhoto = (lbData['photoUrl'] as String?)?.trim() ?? '';
+            final uPhoto = ((existing['photoUrl'] as String?) ??
+                    (existing['photoURL'] as String?) ??
+                    '')
+                .trim();
+            if (uPhoto.isEmpty && lbPhoto.isNotEmpty) {
+              existing['photoUrl'] = lbPhoto;
+            }
+
+            final lbName = (lbData['displayName'] as String?)?.trim() ?? '';
+            final uName = (existing['displayName'] as String?)?.trim() ?? '';
+            if (uName.isEmpty && lbName.isNotEmpty) {
+              existing['displayName'] = lbName;
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (merged.isEmpty) {
         return const LeaderboardSnapshot(
           entries: [],
           currentUserScore: 0,
@@ -401,49 +440,78 @@ class CommunityService {
         );
       }
 
-      // Sort by real performance: points desc, completedWorkouts desc, progressPercent desc
-      realDocs.sort((a, b) {
-        final da = a.data();
-        final db = b.data();
-        final pa = (da['points'] as num?)?.toInt() ?? 0;
-        final pb = (db['points'] as num?)?.toInt() ?? 0;
-        if (pb != pa) return pb.compareTo(pa);
+      final rows = merged.entries.toList()
+        ..sort((a, b) {
+          final da = a.value;
+          final db = b.value;
+          final wa = (da['completedWorkouts'] as num?)?.toInt() ?? 0;
+          final wb = (db['completedWorkouts'] as num?)?.toInt() ?? 0;
+          final paRaw = (da['points'] as num?)?.toInt() ?? 0;
+          final pbRaw = (db['points'] as num?)?.toInt() ?? 0;
+          final pa = paRaw > 0 ? paRaw : (wa * 30);
+          final pb = pbRaw > 0 ? pbRaw : (wb * 30);
+          if (pb != pa) return pb.compareTo(pa);
+          if (wb != wa) return wb.compareTo(wa);
 
-        final wa = (da['completedWorkouts'] as num?)?.toInt() ?? 0;
-        final wb = (db['completedWorkouts'] as num?)?.toInt() ?? 0;
-        if (wb != wa) return wb.compareTo(wa);
+          final ca = (da['calories'] as num?)?.toInt() ?? 0;
+          final cb = (db['calories'] as num?)?.toInt() ?? 0;
+          if (cb != ca) return cb.compareTo(ca);
 
-        final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
-        final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
-        return prb.compareTo(pra);
-      });
+          final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
+          final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
+          return prb.compareTo(pra);
+        });
 
       final entries = <LeaderboardEntry>[];
       int myScore = 0;
       String myRank = '--';
 
-      for (int i = 0; i < realDocs.length; i++) {
-        final doc = realDocs[i];
-        final data = doc.data();
-        final points = (data['points'] as num?)?.toInt() ?? 0;
+      for (int i = 0; i < rows.length; i++) {
+        final uid = rows[i].key;
+        final data = rows[i].value;
+        final isMe = uid == user.uid;
+
         final completedWorkouts =
             (data['completedWorkouts'] as num?)?.toInt() ?? 0;
         final calories = (data['calories'] as num?)?.toInt() ?? 0;
         final progressPercent =
             ((data['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
-        final displayName = (data['displayName'] as String?)?.trim() ?? '';
-        final username = (data['username'] as String?)?.trim() ?? '@member';
-        final isMe = doc.id == user.uid;
-        final photoUrl = (data['photoUrl'] as String?)?.trim();
+        final rawPoints = (data['points'] as num?)?.toInt() ?? 0;
+        final points =
+            rawPoints > 0 ? rawPoints : (completedWorkouts * 30);
+
+        final rawDisplay = (data['displayName'] as String?)?.trim() ?? '';
+        final rawEmail = (data['email'] as String?)?.trim() ?? '';
+        final emailPrefix =
+            rawEmail.contains('@') ? rawEmail.split('@').first.trim() : '';
+        final displayName = rawDisplay.isNotEmpty
+            ? rawDisplay
+            : (emailPrefix.isNotEmpty
+                ? emailPrefix
+                : (isMe && (user.displayName?.trim().isNotEmpty == true)
+                    ? user.displayName!.trim()
+                    : ''));
+
+        final rawUsername = (data['username'] as String?)?.trim() ?? '';
+        final username = rawUsername.isNotEmpty
+            ? rawUsername
+            : (displayName.isNotEmpty
+                ? '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
+                : '@member');
+
+        final storedPhoto = ((data['photoUrl'] as String?) ??
+                (data['photoURL'] as String?))
+            ?.trim();
+        final photoUrl = (storedPhoto != null && storedPhoto.isNotEmpty)
+            ? storedPhoto
+            : (isMe ? user.photoURL?.trim() : null);
 
         final entry = LeaderboardEntry(
-          uid: doc.id,
+          uid: uid,
           rankNumber: i + 1,
           displayName: displayName,
           username: username,
-          photoUrl: (photoUrl != null && photoUrl.isNotEmpty)
-              ? photoUrl
-              : (isMe ? user.photoURL?.trim() : null),
+          photoUrl: photoUrl,
           points: points,
           completedWorkouts: completedWorkouts,
           calories: calories,

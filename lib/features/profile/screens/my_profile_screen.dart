@@ -82,9 +82,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     try {
       final picked = await _imagePicker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 320,
-        maxHeight: 320,
-        imageQuality: 65,
+        maxWidth: 256,
+        maxHeight: 256,
+        imageQuality: 55,
       );
       if (picked == null) return;
 
@@ -377,7 +377,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         Positioned(
           bottom: -16,
           child: GestureDetector(
-            onTap: isEditing ? _pickProfileImageFromGallery : null,
+            onTap: _pickProfileImageFromGallery,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -404,31 +404,30 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         : UserAvatar(photoUrl: _photoUrl),
                   ),
                 ),
-                if (isEditing)
-                  Positioned(
-                    right: -2,
-                    bottom: 0,
-                    child: GestureDetector(
-                      onTap: _pickProfileImageFromGallery,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.background,
-                            width: 1.5,
-                          ),
+                Positioned(
+                  right: -2,
+                  bottom: 0,
+                  child: GestureDetector(
+                    onTap: _pickProfileImageFromGallery,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBlue,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.background,
+                          width: 1.5,
                         ),
-                        child: const Icon(
-                          Icons.edit_outlined,
-                          color: Colors.white,
-                          size: 12,
-                        ),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.white,
+                        size: 12,
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),

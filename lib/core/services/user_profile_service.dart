@@ -403,11 +403,11 @@ class UserProfileService extends ChangeNotifier {
   /// Compresses/encodes a gallery-picked image and saves it to `users/{uid}.photoUrl`
   /// and `leaderboard/{uid}.photoUrl` so it persists across the entire app.
   Future<String> updateProfilePhoto(Uint8List imageBytes) async {
-    if (imageBytes.length > 180000) {
+    final dataUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+    if (dataUrl.length > 240000) {
       throw Exception('Image is too large. Please choose a smaller picture.');
     }
 
-    final dataUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
     final user = _currentUser;
     final uid = user?.uid ?? 'guest';
     _cachedPhotoByUid[uid] = dataUrl;
@@ -420,11 +420,13 @@ class UserProfileService extends ChangeNotifier {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      await _db.collection('leaderboard').doc(user.uid).set({
-        'uid': user.uid,
-        'photoUrl': dataUrl,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      try {
+        await _db.collection('leaderboard').doc(user.uid).set({
+          'uid': user.uid,
+          'photoUrl': dataUrl,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
     }
 
     return dataUrl;

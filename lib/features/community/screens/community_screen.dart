@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/community_service.dart';
@@ -117,9 +119,59 @@ class _CommunityScreenState extends State<CommunityScreen> {
   // TAB 1: LEADERBOARD
   // ==========================================
   Widget _buildLeaderboardTab() {
+    final isSignedIn =
+        Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
+
     return StreamBuilder<LeaderboardSnapshot>(
       stream: CommunityService.instance.watchLeaderboard(),
+      initialData: isSignedIn ? null : LeaderboardSnapshot.fallback(),
       builder: (context, snapshot) {
+        if (isSignedIn &&
+            snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primaryBlue),
+          );
+        }
+
+        if (isSignedIn && snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.cloud_off_outlined,
+                    color: Colors.white54,
+                    size: 36,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Unable to load leaderboard from Firebase.\nPlease deploy updated firestore.rules and check your connection.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () {
+                      CommunityService.instance
+                          .ensureCommunitySeeded()
+                          .catchError((_) {});
+                      setState(() {});
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
         final lb = snapshot.data ?? LeaderboardSnapshot.fallback();
         final entries = lb.entries;
         final first = entries.isNotEmpty ? entries[0] : null;

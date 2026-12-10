@@ -58,9 +58,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final picked = await _imagePicker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 320,
-        maxHeight: 320,
-        imageQuality: 65,
+        maxWidth: 256,
+        maxHeight: 256,
+        imageQuality: 55,
       );
       if (picked == null) return;
 
