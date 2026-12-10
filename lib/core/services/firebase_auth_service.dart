@@ -27,13 +27,18 @@ class FirebaseAuthService {
           .doc(user.uid)
           .set(payload, SetOptions(merge: true));
 
-      if (photoUrl.isNotEmpty) {
-        await db.collection('leaderboard').doc(user.uid).set({
-          'uid': user.uid,
-          'photoUrl': photoUrl,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      }
+      final handle = displayName.isNotEmpty
+          ? (displayName.startsWith('@')
+              ? displayName
+              : '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}')
+          : (email.isNotEmpty ? '@${email.split('@').first}' : '@member');
+      await db.collection('leaderboard').doc(user.uid).set({
+        'uid': user.uid,
+        if (displayName.isNotEmpty) 'displayName': displayName,
+        'username': handle,
+        if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } catch (_) {}
   }
 

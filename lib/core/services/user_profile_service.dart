@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -167,6 +168,7 @@ class UserProfileService extends ChangeNotifier {
   static final UserProfileService instance = UserProfileService._();
 
   final Set<String> _completedUids = <String>{};
+  final Map<String, String> _cachedPhotoByUid = <String, String>{};
 
   String? gender;
   int? age;
@@ -176,6 +178,11 @@ class UserProfileService extends ChangeNotifier {
   String heightUnit = 'Cm';
   String goal = 'Gain Weight';
   String? activityLevel;
+
+  String? get cachedPhotoUrl {
+    final uid = _currentUser?.uid ?? 'guest';
+    return _cachedPhotoByUid[uid];
+  }
 
   bool get _isFirebaseReady => Firebase.apps.isNotEmpty;
 
@@ -296,9 +303,13 @@ class UserProfileService extends ChangeNotifier {
 
         await _db.collection('leaderboard').doc(user.uid).set({
           'uid': user.uid,
+          'displayName': displayName,
           'username': handle,
           if (authPhoto.isNotEmpty) 'photoUrl': authPhoto,
           'points': FieldValue.increment(0),
+          'completedWorkouts': FieldValue.increment(0),
+          'calories': FieldValue.increment(0),
+          'progressPercent': 45,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       } catch (e) {
@@ -369,6 +380,7 @@ class UserProfileService extends ChangeNotifier {
 
     await _db.collection('leaderboard').doc(user.uid).set({
       'uid': user.uid,
+      if (displayName.isNotEmpty) 'displayName': displayName,
       'username': handle,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -386,6 +398,36 @@ class UserProfileService extends ChangeNotifier {
       }, SetOptions(merge: true));
     }
     notifyListeners();
+  }
+
+  /// Compresses/encodes a gallery-picked image and saves it to `users/{uid}.photoUrl`
+  /// and `leaderboard/{uid}.photoUrl` so it persists across the entire app.
+  Future<String> updateProfilePhoto(Uint8List imageBytes) async {
+    if (imageBytes.length > 180000) {
+      throw Exception('Image is too large. Please choose a smaller picture.');
+    }
+
+    final dataUrl = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+    final user = _currentUser;
+    final uid = user?.uid ?? 'guest';
+    _cachedPhotoByUid[uid] = dataUrl;
+    notifyListeners();
+
+    if (user != null) {
+      await _db.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'photoUrl': dataUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      await _db.collection('leaderboard').doc(user.uid).set({
+        'uid': user.uid,
+        'photoUrl': dataUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
+
+    return dataUrl;
   }
 
   double? _extractNumeric(String raw) {

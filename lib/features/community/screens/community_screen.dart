@@ -157,127 +157,159 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
               const SizedBox(height: 18),
 
-              // Top 3 Podium
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: _buildPodiumUser(
-                      rank: second?.rankLabel ?? '2nd',
-                      username: second?.username ?? '@Username',
-                      points: second?.pointsLabel ?? '0 Points',
-                      photoUrl: second?.photoUrl,
-                      isCurrentUser: second?.isCurrentUser ?? false,
-                      avatarSize: 56,
-                      ringColor: const Color(0xFFE7B6A8),
-                      badgeColor: const Color(0xFFE7B6A8),
-                      badgeTextColor: Colors.black87,
-                    ),
+              if (entries.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Text(
+                    'No users ranked yet.\nComplete a workout to appear on the leaderboard!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
-                  Expanded(
-                    child: Column(
+                )
+              else ...[
+                // Top 3 Podium (real Firebase users only)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: second != null
+                          ? _buildPodiumUser(
+                              rank: second.rankLabel,
+                              username: second.displayLabel,
+                              points: second.pointsLabel,
+                              photoUrl: second.photoUrl,
+                              isCurrentUser: second.isCurrentUser,
+                              avatarSize: 56,
+                              ringColor: const Color(0xFFE7B6A8),
+                              badgeColor: const Color(0xFFE7B6A8),
+                              badgeTextColor: Colors.black87,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: 48,
+                            height: 36,
+                            child: CustomPaint(painter: _CrownPainter()),
+                          ),
+                          const SizedBox(height: 2),
+                          _buildPodiumUser(
+                            rank: first!.rankLabel,
+                            username: first.displayLabel,
+                            points: first.pointsLabel,
+                            photoUrl: first.photoUrl,
+                            isCurrentUser: first.isCurrentUser,
+                            avatarSize: 82,
+                            ringColor: AppColors.primaryBlue,
+                            badgeColor: AppColors.primaryBlue,
+                            badgeTextColor: Colors.white,
+                            isFirst: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: third != null
+                          ? _buildPodiumUser(
+                              rank: third.rankLabel,
+                              username: third.displayLabel,
+                              points: third.pointsLabel,
+                              photoUrl: third.photoUrl,
+                              isCurrentUser: third.isCurrentUser,
+                              avatarSize: 56,
+                              ringColor: const Color(0xFFC8CEB2),
+                              badgeColor: const Color(0xFFC8CEB2),
+                              badgeTextColor: Colors.black87,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22),
+
+                // 4th+ Leaderboard List
+                ...rest.map((entry) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: entry.isCurrentUser
+                          ? const Color(0xFF162230)
+                          : const Color(0xFF18181A),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: entry.isCurrentUser
+                            ? AppColors.primaryBlue.withValues(alpha: 0.6)
+                            : Colors.white.withValues(alpha: 0.04),
+                      ),
+                    ),
+                    child: Row(
                       children: [
                         SizedBox(
-                          width: 48,
-                          height: 36,
-                          child: CustomPaint(painter: _CrownPainter()),
+                          width: 34,
+                          child: Text(
+                            entry.rankLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 2),
-                        _buildPodiumUser(
-                          rank: first?.rankLabel ?? '1st',
-                          username: first?.username ?? '@alikhan',
-                          points: first?.pointsLabel ?? '0 Points',
-                          photoUrl: first?.photoUrl,
-                          isCurrentUser: first?.isCurrentUser ?? false,
-                          avatarSize: 82,
-                          ringColor: AppColors.primaryBlue,
-                          badgeColor: AppColors.primaryBlue,
-                          badgeTextColor: Colors.white,
-                          isFirst: true,
+                        ClipOval(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: UserAvatar(
+                              photoUrl: entry.photoUrl,
+                              useCurrentUserFallback: entry.isCurrentUser,
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildPodiumUser(
-                      rank: third?.rankLabel ?? '3rd',
-                      username: third?.username ?? '@Username',
-                      points: third?.pointsLabel ?? '0 Points',
-                      photoUrl: third?.photoUrl,
-                      isCurrentUser: third?.isCurrentUser ?? false,
-                      avatarSize: 56,
-                      ringColor: const Color(0xFFC8CEB2),
-                      badgeColor: const Color(0xFFC8CEB2),
-                      badgeTextColor: Colors.black87,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-
-              // 4th+ Leaderboard List
-              ...rest.map((entry) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: entry.isCurrentUser
-                        ? const Color(0xFF162230)
-                        : const Color(0xFF18181A),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: entry.isCurrentUser
-                          ? AppColors.primaryBlue.withValues(alpha: 0.6)
-                          : Colors.white.withValues(alpha: 0.04),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 34,
-                        child: Text(
-                          entry.rankLabel,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.displayLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (entry.completedWorkouts > 0)
+                                Text(
+                                  '${entry.completedWorkouts} workouts',
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontSize: 9,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          entry.pointsLabel,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                      ClipOval(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: UserAvatar(
-                            photoUrl: entry.photoUrl,
-                            useCurrentUserFallback: entry.isCurrentUser,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          entry.username,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        entry.pointsLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+                      ],
+                    ),
+                  );
+                }),
+              ],
             ],
           ),
         );
@@ -344,6 +376,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
         const SizedBox(height: 14),
         Text(
           username,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white70,
             fontSize: 9.5,

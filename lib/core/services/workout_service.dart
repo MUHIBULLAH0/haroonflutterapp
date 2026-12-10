@@ -391,14 +391,22 @@ class WorkoutService {
 
     try {
       final userSnap = await userRef.get();
+      final userData = userSnap.data() ?? const <String, dynamic>{};
       final currentProgress =
-          (userSnap.data()?['progressPercent'] as num?)?.toInt() ?? 45;
+          (userData['progressPercent'] as num?)?.toInt() ?? 45;
       final nextProgress = (currentProgress + 5).clamp(0, 100);
+      final displayName = (userData['displayName'] as String?)?.trim() ??
+          (user.displayName?.trim() ?? '');
       final rawName =
-          (userSnap.data()?['username'] as String?)?.trim() ??
-              (user.displayName?.trim().isNotEmpty == true
-                  ? '@${user.displayName!.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
+          (userData['username'] as String?)?.trim() ??
+              (displayName.isNotEmpty
+                  ? '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
                   : '@member');
+      final photoUrl = ((userData['photoUrl'] as String?) ??
+              (userData['photoURL'] as String?) ??
+              user.photoURL ??
+              '')
+          .trim();
 
       final batch = _db.batch();
 
@@ -449,8 +457,13 @@ class WorkoutService {
         _db.collection('leaderboard').doc(user.uid),
         {
           'uid': user.uid,
+          if (displayName.isNotEmpty) 'displayName': displayName,
           'username': rawName,
+          if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
           'points': FieldValue.increment(pointsEarned),
+          'completedWorkouts': FieldValue.increment(1),
+          'calories': FieldValue.increment(caloriesBurned),
+          'progressPercent': nextProgress,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),

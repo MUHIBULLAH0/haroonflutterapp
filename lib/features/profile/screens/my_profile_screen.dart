@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/user_profile_service.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -24,11 +25,13 @@ class MyProfileData {
 class MyProfileScreen extends StatefulWidget {
   final MyProfileData initialData;
   final bool startInEditMode;
+  final String? photoUrl;
 
   const MyProfileScreen({
     super.key,
     required this.initialData,
     this.startInEditMode = false,
+    this.photoUrl,
   });
 
   @override
@@ -37,6 +40,9 @@ class MyProfileScreen extends StatefulWidget {
 
 class _MyProfileScreenState extends State<MyProfileScreen> {
   late bool isEditing;
+  bool _isUploadingPhoto = false;
+  String? _photoUrl;
+  final ImagePicker _imagePicker = ImagePicker();
 
   late TextEditingController usernameController;
   late TextEditingController emailController;
@@ -49,6 +55,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   void initState() {
     super.initState();
     isEditing = widget.startInEditMode;
+    _photoUrl = widget.photoUrl;
     usernameController = TextEditingController(
       text: widget.initialData.username,
     );
@@ -68,6 +75,38 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     weightController.dispose();
     heightController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickProfileImageFromGallery() async {
+    if (_isUploadingPhoto) return;
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 65,
+      );
+      if (picked == null) return;
+
+      if (mounted) setState(() => _isUploadingPhoto = true);
+      final bytes = await picked.readAsBytes();
+      final updatedUrl =
+          await UserProfileService.instance.updateProfilePhoto(bytes);
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = updatedUrl;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile picture updated')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update picture: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
   }
 
   Future<void> _saveProfile() async {
@@ -337,53 +376,61 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         // Circular Profile Avatar nested inside banner cutout
         Positioned(
           bottom: -16,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 66,
-                height: 66,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.background,
+          child: GestureDetector(
+            onTap: isEditing ? _pickProfileImageFromGallery : null,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 66,
+                  height: 66,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.background,
+                  ),
+                  padding: const EdgeInsets.all(2),
+                  child: ClipOval(
+                    child: _isUploadingPhoto
+                        ? const Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primaryBlue,
+                              ),
+                            ),
+                          )
+                        : UserAvatar(photoUrl: _photoUrl),
+                  ),
                 ),
-                padding: const EdgeInsets.all(2),
-                child: const ClipOval(
-                  child: UserAvatar(),
-                ),
-              ),
-              if (isEditing)
-                Positioned(
-                  right: -2,
-                  bottom: 0,
-                  child: GestureDetector(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Profile photo change coming soon'),
+                if (isEditing)
+                  Positioned(
+                    right: -2,
+                    bottom: 0,
+                    child: GestureDetector(
+                      onTap: _pickProfileImageFromGallery,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.background,
+                            width: 1.5,
+                          ),
                         ),
-                      );
-                    },
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryBlue,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.background,
-                          width: 1.5,
+                        child: const Icon(
+                          Icons.edit_outlined,
+                          color: Colors.white,
+                          size: 12,
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.edit_outlined,
-                        color: Colors.white,
-                        size: 12,
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/firebase_auth_service.dart';
 import '../../../core/services/subscription_service.dart';
@@ -28,6 +29,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late MyProfileData _profileData;
   String _selectedGoal = 'Gain Weight';
   bool _isSubscribed = false;
+  bool _isUploadingPhoto = false;
+  final ImagePicker _imagePicker = ImagePicker();
 
   @override
   void initState() {
@@ -50,11 +53,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _openMyProfile(MyProfileData currentData) async {
+  Future<void> _pickProfileImageFromGallery() async {
+    if (_isUploadingPhoto) return;
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 65,
+      );
+      if (picked == null) return;
+
+      if (mounted) setState(() => _isUploadingPhoto = true);
+      final bytes = await picked.readAsBytes();
+      await UserProfileService.instance.updateProfilePhoto(bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile picture updated')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update picture: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  Future<void> _openMyProfile(
+    MyProfileData currentData, {
+    String? photoUrl,
+  }) async {
     final updated = await Navigator.push<MyProfileData>(
       context,
       MaterialPageRoute(
-        builder: (context) => MyProfileScreen(initialData: currentData),
+        builder: (context) => MyProfileScreen(
+          initialData: currentData,
+          photoUrl: photoUrl,
+        ),
       ),
     );
     if (updated != null && mounted) {
@@ -304,7 +341,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const SizedBox(height: 12),
                               _buildSettingRow(
                                 title: 'My Profile',
-                                onTap: () => _openMyProfile(activeData),
+                                onTap: () => _openMyProfile(
+                                  activeData,
+                                  photoUrl: profile?.photoUrl,
+                                ),
                               ),
                               _buildSettingRow(
                                 title: 'Edit Goal',
@@ -437,16 +477,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         Positioned(
           bottom: -14,
-          child: Container(
-            width: 62,
-            height: 62,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.background,
-            ),
-            padding: const EdgeInsets.all(2),
-            child: ClipOval(
-              child: UserAvatar(photoUrl: photoUrl),
+          child: GestureDetector(
+            onTap: _pickProfileImageFromGallery,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.background,
+                  ),
+                  padding: const EdgeInsets.all(2),
+                  child: ClipOval(
+                    child: _isUploadingPhoto
+                        ? const Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primaryBlue,
+                              ),
+                            ),
+                          )
+                        : UserAvatar(photoUrl: photoUrl),
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: 0,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryBlue,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.background,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_outlined,
+                      color: Colors.white,
+                      size: 11,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

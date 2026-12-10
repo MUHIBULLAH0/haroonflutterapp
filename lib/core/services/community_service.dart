@@ -9,19 +9,33 @@ import 'notification_service.dart';
 class LeaderboardEntry {
   final String uid;
   final int rankNumber;
+  final String displayName;
   final String username;
   final String? photoUrl;
   final int points;
+  final int completedWorkouts;
+  final int calories;
+  final int progressPercent;
   final bool isCurrentUser;
 
   const LeaderboardEntry({
     required this.uid,
     required this.rankNumber,
+    this.displayName = '',
     required this.username,
     this.photoUrl,
     required this.points,
+    this.completedWorkouts = 0,
+    this.calories = 0,
+    this.progressPercent = 0,
     this.isCurrentUser = false,
   });
+
+  String get displayLabel {
+    final name = displayName.trim();
+    if (name.isNotEmpty) return name;
+    return username;
+  }
 
   String get rankLabel {
     final mod100 = rankNumber % 100;
@@ -277,39 +291,62 @@ class CommunityService {
 
     try {
       final lbCol = _db.collection('leaderboard');
-      final lbSnap = await lbCol.limit(1).get();
-      if (lbSnap.docs.isEmpty) {
-        final batch = _db.batch();
-        for (final entry in LeaderboardSnapshot.fallback().entries) {
-          batch.set(lbCol.doc(entry.uid), {
-            'uid': entry.uid,
-            'username': entry.username,
-            'points': entry.points,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+
+      // Remove any legacy fake seed_* entries so only real Firebase users appear
+      final existingDocs = await lbCol.get();
+      final seedDocs = existingDocs.docs.where((d) => d.id.startsWith('seed_'));
+      if (seedDocs.isNotEmpty) {
+        final cleanupBatch = _db.batch();
+        for (final doc in seedDocs) {
+          cleanupBatch.delete(doc.reference);
         }
-        await batch.commit();
+        await cleanupBatch.commit();
       }
 
-      // Ensure current user exists on leaderboard
-      final myLbRef = lbCol.doc(user.uid);
-      final myLbSnap = await myLbRef.get();
-      if (!myLbSnap.exists) {
-        final rawName = user.displayName?.trim() ?? '';
-        final handle = rawName.isNotEmpty
-            ? (rawName.startsWith('@')
-                ? rawName
-                : '@${rawName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}')
-            : '@member';
-        final authPhoto = user.photoURL?.trim() ?? '';
-        await myLbRef.set({
-          'uid': user.uid,
-          'username': handle,
-          if (authPhoto.isNotEmpty) 'photoUrl': authPhoto,
-          'points': 0,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      }
+      // Sync current user's real profile & performance into leaderboard/{uid}
+      final userSnap = await _db.collection('users').doc(user.uid).get();
+      final userData = userSnap.data() ?? const <String, dynamic>{};
+
+      final rawDisplay = (userData['displayName'] as String?)?.trim().isNotEmpty == true
+          ? (userData['displayName'] as String).trim()
+          : (user.displayName?.trim() ?? '');
+      final emailPrefix = (user.email?.split('@').first ?? '').trim();
+      final resolvedName = rawDisplay.isNotEmpty
+          ? rawDisplay
+          : (emailPrefix.isNotEmpty ? emailPrefix : 'Member');
+
+      final rawUsername = (userData['username'] as String?)?.trim();
+      final handle = (rawUsername != null && rawUsername.isNotEmpty)
+          ? rawUsername
+          : '@${resolvedName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}';
+
+      final storedPhoto = ((userData['photoUrl'] as String?) ??
+              (userData['photoURL'] as String?))
+          ?.trim();
+      final effectivePhoto = (storedPhoto != null && storedPhoto.isNotEmpty)
+          ? storedPhoto
+          : (user.photoURL?.trim() ?? '');
+
+      final completedWorkouts =
+          (userData['completedWorkouts'] as num?)?.toInt() ?? 0;
+      final calories = (userData['calories'] as num?)?.toInt() ?? 0;
+      final progressPercent =
+          ((userData['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
+      final storedPoints = (userData['points'] as num?)?.toInt() ?? 0;
+      final effectivePoints =
+          storedPoints > 0 ? storedPoints : (completedWorkouts * 30);
+
+      await lbCol.doc(user.uid).set({
+        'uid': user.uid,
+        'displayName': resolvedName,
+        'username': handle,
+        if (effectivePhoto.isNotEmpty) 'photoUrl': effectivePhoto,
+        'points': effectivePoints,
+        'completedWorkouts': completedWorkouts,
+        'calories': calories,
+        'progressPercent': progressPercent,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
       final chCol = _db.collection('challenges');
       final chSnap = await chCol.limit(1).get();
@@ -352,28 +389,65 @@ class CommunityService {
         .orderBy('points', descending: true)
         .snapshots()
         .map((snap) {
-      if (snap.docs.isEmpty) return LeaderboardSnapshot.fallback();
+      // Filter out any legacy fake seed_* entries
+      final realDocs =
+          snap.docs.where((doc) => !doc.id.startsWith('seed_')).toList();
+
+      if (realDocs.isEmpty) {
+        return const LeaderboardSnapshot(
+          entries: [],
+          currentUserScore: 0,
+          currentUserRank: '--',
+        );
+      }
+
+      // Sort by real performance: points desc, completedWorkouts desc, progressPercent desc
+      realDocs.sort((a, b) {
+        final da = a.data();
+        final db = b.data();
+        final pa = (da['points'] as num?)?.toInt() ?? 0;
+        final pb = (db['points'] as num?)?.toInt() ?? 0;
+        if (pb != pa) return pb.compareTo(pa);
+
+        final wa = (da['completedWorkouts'] as num?)?.toInt() ?? 0;
+        final wb = (db['completedWorkouts'] as num?)?.toInt() ?? 0;
+        if (wb != wa) return wb.compareTo(wa);
+
+        final pra = (da['progressPercent'] as num?)?.toInt() ?? 0;
+        final prb = (db['progressPercent'] as num?)?.toInt() ?? 0;
+        return prb.compareTo(pra);
+      });
 
       final entries = <LeaderboardEntry>[];
       int myScore = 0;
-      String myRank = '${snap.docs.length}th';
+      String myRank = '--';
 
-      for (int i = 0; i < snap.docs.length; i++) {
-        final doc = snap.docs[i];
+      for (int i = 0; i < realDocs.length; i++) {
+        final doc = realDocs[i];
         final data = doc.data();
         final points = (data['points'] as num?)?.toInt() ?? 0;
-        final username = (data['username'] as String?) ?? '@member';
+        final completedWorkouts =
+            (data['completedWorkouts'] as num?)?.toInt() ?? 0;
+        final calories = (data['calories'] as num?)?.toInt() ?? 0;
+        final progressPercent =
+            ((data['progressPercent'] as num?)?.toInt() ?? 0).clamp(0, 100);
+        final displayName = (data['displayName'] as String?)?.trim() ?? '';
+        final username = (data['username'] as String?)?.trim() ?? '@member';
         final isMe = doc.id == user.uid;
         final photoUrl = (data['photoUrl'] as String?)?.trim();
 
         final entry = LeaderboardEntry(
           uid: doc.id,
           rankNumber: i + 1,
+          displayName: displayName,
           username: username,
           photoUrl: (photoUrl != null && photoUrl.isNotEmpty)
               ? photoUrl
               : (isMe ? user.photoURL?.trim() : null),
           points: points,
+          completedWorkouts: completedWorkouts,
+          calories: calories,
+          progressPercent: progressPercent,
           isCurrentUser: isMe,
         );
         entries.add(entry);
@@ -472,14 +546,22 @@ class CommunityService {
 
     try {
       final userSnap = await userRef.get();
+      final userData = userSnap.data() ?? const <String, dynamic>{};
       final currentProgress =
-          (userSnap.data()?['progressPercent'] as num?)?.toInt() ?? 45;
+          (userData['progressPercent'] as num?)?.toInt() ?? 45;
       final nextProgress = (currentProgress + 4).clamp(0, 100);
+      final displayName = (userData['displayName'] as String?)?.trim() ??
+          (user.displayName?.trim() ?? '');
       final rawName =
-          (userSnap.data()?['username'] as String?)?.trim() ??
-              (user.displayName?.trim().isNotEmpty == true
-                  ? '@${user.displayName!.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
+          (userData['username'] as String?)?.trim() ??
+              (displayName.isNotEmpty
+                  ? '@${displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}'
                   : '@member');
+      final photoUrl = ((userData['photoUrl'] as String?) ??
+              (userData['photoURL'] as String?) ??
+              user.photoURL ??
+              '')
+          .trim();
 
       final batch = _db.batch();
 
@@ -523,8 +605,13 @@ class CommunityService {
         _db.collection('leaderboard').doc(user.uid),
         {
           'uid': user.uid,
+          if (displayName.isNotEmpty) 'displayName': displayName,
           'username': rawName,
+          if (photoUrl.isNotEmpty) 'photoUrl': photoUrl,
           'points': FieldValue.increment(pointsEarned),
+          'completedWorkouts': FieldValue.increment(1),
+          'calories': FieldValue.increment(180),
+          'progressPercent': nextProgress,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
